@@ -153,7 +153,7 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'Limite diário de gerações atingido. Tente amanhã.' });
   }
 
-  const DAILY_LIMIT = config.daily_generations_per_user || 5;
+  const DAILY_LIMIT = config.daily_generations_per_user || 4;
   const uid = user.uid;
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -173,10 +173,11 @@ export default async function handler(req, res) {
       const data = snap.data() || {};
       const count = data.daily_reset_date === todayStr ? (data.daily_count || 0) : 0;
       if (count >= DAILY_LIMIT) throw new Error('daily_limit');
-      txn.update(userRef, {
+      txn.set(userRef, {
         daily_count: count + 1,
-        daily_reset_date: todayStr
-      });
+        daily_reset_date: todayStr,
+        uid, email: user.email || '', has_generator: true
+      }, { merge: true });
     });
   } catch (err) {
     if (err.message === 'daily_limit') return res.status(429).json({ error: `Limite de ${DAILY_LIMIT} gerações por dia atingido.` });
@@ -281,9 +282,9 @@ export default async function handler(req, res) {
 
   let episodeId;
   await db.runTransaction(async (txn) => {
-    txn.update(userRef, {
+    txn.set(userRef, {
       daily_tokens_used: FieldValue.increment(inputTokens + outputTokens)
-    });
+    }, { merge: true });
 
     txn.update(genRef, {
       status: 'success',

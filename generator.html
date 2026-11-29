@@ -109,7 +109,7 @@ textarea:focus,select:focus,input:focus{outline:none;border-color:var(--cta)}
   <header>
     <h1>🤖 Gerador de Histórias IA</h1>
     <div style="display:flex;align-items:center;gap:10px">
-      <span class="credits-badge" id="creditsDisplay">⚡ <span id="creditsCount">...</span> créditos</span>
+      <span class="credits-badge" id="creditsDisplay">⚡ <span id="creditsCount">...</span> gerações hoje</span>
       <button onclick="signOut()" style="background:none;border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12px">Sair</button>
     </div>
   </header>
@@ -182,7 +182,7 @@ textarea:focus,select:focus,input:focus{outline:none;border-color:var(--cta)}
         <div id="genError" class="error-msg" style="display:none"></div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-          <span style="font-size:13px;color:var(--muted)">Custo: <b id="genCost">5 créditos</b></span>
+          <span style="font-size:13px;color:var(--muted)">Limite: <b>4 gerações por dia</b></span>
           <button class="btn-primary" id="generateBtn">⚡ Gerar Episódio</button>
         </div>
       </div>
@@ -388,12 +388,12 @@ function api(path, opts) {
 // ---- Credits ----
 function loadCredits() {
   api('/api/user/me').then(function(res) {
-    if (res.status === 200) updateCreditsDisplay(res.data.credits);
+    if (res.status === 200) updateCreditsDisplay(res.data.generations_remaining);
   }).catch(function() {});
 }
 
 function updateCreditsDisplay(n) {
-  if (typeof n === 'number') document.getElementById('creditsCount').textContent = n;
+  document.getElementById('creditsCount').textContent = typeof n === 'number' ? n : '4';
 }
 
 // ---- Projects ----
@@ -539,7 +539,7 @@ document.getElementById('generateBtn').addEventListener('click', function() {
       if (res.status === 200) {
         lastResult = res.data;
         populateResults(res.data);
-        updateCreditsDisplay(res.data.credits_remaining);
+        updateCreditsDisplay(res.data.generations_remaining);
         if (activeProject) {
           activeProject.episode_count = (activeProject.episode_count || 0) + 1;
           document.getElementById('episodeNumberInput').value = activeProject.episode_count + 1;
