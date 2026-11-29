@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getFirebaseAdmin, FieldValue } from '../lib/firebase-admin.js';
 
 function getConfig() {
   const defaults = {
@@ -100,10 +101,29 @@ export default async function handler(req, res) {
     }
 
     const poi = respData.point_of_interaction?.transaction_data || {};
+    const paymentId = String(respData.id);
+
+    // Persist to Firestore for upsell flow (non-blocking)
+    try {
+      const { db } = getFirebaseAdmin();
+      await db.collection('payments').doc(paymentId).create({
+        type: 'course',
+        status: respData.status || 'pending',
+        amount: price,
+        buyer_email: email,
+        buyer_name: name,
+        processed: false,
+        uid: null,
+        created_at: FieldValue.serverTimestamp()
+      });
+    } catch (e) {
+      if (e.code !== 6) console.warn('[Create] Firestore write failed:', e.message);
+    }
+
     return res.status(200).json({
       success: true,
       demo: false,
-      payment_id: String(respData.id),
+      payment_id: paymentId,
       qr_code: poi.qr_code || '',
       qr_code_base64: poi.qr_code_base64 || '',
       is_svg: false,

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acesso Confirmado — Série Animada do Zero</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#FFF7F2;--teal:#20A5A0;--ink:#16131F;--cta:#FF5D8F;--muted:#4A4458; --font-display:"Lilita One",sans-serif;--font-body:"Figtree",system-ui,sans-serif; }
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);background-image:radial-gradient(rgba(255,93,143,.16) 1.4px,transparent 1.6px);background-size:18px 18px;font-family:var(--font-body);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:6px 6px 0 var(--ink);padding:30px 24px;max-width:520px;width:100%;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--font-display);font-size:clamp(26px,8vw,36px);margin:0;line-height:1.1}
+p{margin:0;font-size:15px;color:var(--muted);line-height:1.5}
+.btn{display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:18px;text-decoration:none;padding:14px 18px;border:3px solid var(--ink);border-radius:12px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--ink)}
+.btn-primary{background:var(--cta);color:#fff}
+.btn-teal{background:var(--teal);color:#fff}
+#loadingBox{text-align:center;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="card">
+  <div style="font-size:48px;text-align:center">🎉</div>
+  <h1 style="text-align:center">Parabéns! Acesso liberado!</h1>
+  <p style="text-align:center">Seu pagamento de <b>R$ 4,99</b> via Pix foi confirmado. Seus entregáveis foram enviados para o seu e-mail.</p>
+  <div id="loadingBox">Carregando seus links de acesso...</div>
+  <div id="linksBox" style="display:none;flex-direction:column;gap:10px"></div>
+  <p style="font-size:13px;text-align:center">Não recebeu o e-mail? Verifique sua caixa de spam.</p>
+</div>
+
+<script>
+(function() {
+  var pid = new URLSearchParams(window.location.search).get('pid') || '';
+  if (!pid) { document.getElementById('loadingBox').textContent = 'Links enviados para o seu e-mail!'; showDefaultLinks(); return; }
+
+  fetch('/api/pix/status?id=' + encodeURIComponent(pid))
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      document.getElementById('loadingBox').style.display = 'none';
+      var box = document.getElementById('linksBox');
+      box.style.display = 'flex';
+      var tutUrl = d.tutorial_url || 'https://youtu.be/xxJby0kUv08';
+      var pdfUrl = d.pdf_url || '/Curso_Visual_Historias_Animadas_Parte_1.pdf';
+      box.innerHTML =
+        '<a href="' + tutUrl + '" target="_blank" class="btn btn-primary">🎬 Acessar Vídeo Aula</a>' +
+        '<a href="' + pdfUrl + '" target="_blank" class="btn btn-teal">📥 Baixar E-book PDF</a>';
+    })
+    .catch(function() { document.getElementById('loadingBox').textContent = ''; showDefaultLinks(); });
+
+  function showDefaultLinks() {
+    var box = document.getElementById('linksBox');
+    box.style.display = 'flex';
+    box.innerHTML = '<p style="text-align:center;font-size:14px">Seus links chegaram no e-mail cadastrado. Verifique também a pasta de spam.</p>';
+  }
+})();
+</script>
+</body>
+</html>

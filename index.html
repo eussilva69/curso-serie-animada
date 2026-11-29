@@ -804,19 +804,16 @@ footer { text-align: center; font-size: 13px; color: var(--muted); padding: 24px
           var pdfBtn = document.getElementById("accessPdfDirectBtn");
           if (pdfBtn) pdfBtn.href = pdfUrl;
 
-          // Countdown to automatic redirect
-          var secLeft = 6;
+          // Redirect to upsell page instead of direct tutorial link
+          var redirText = document.getElementById("redirectCountdownText");
+          if (redirText) redirText.textContent = "Preparando oferta exclusiva...";
           var secEl = document.getElementById("redirectSeconds");
-          var redirTimer = setInterval(function() {
-            secLeft--;
-            if (secEl) secEl.textContent = secLeft;
-            if (secLeft <= 0) {
-              clearInterval(redirTimer);
-              if (tutorialUrl && tutorialUrl !== "#") {
-                window.location.href = tutorialUrl;
-              }
-            }
-          }, 1000);
+          if (secEl && secEl.parentNode) secEl.parentNode.style.display = "none";
+
+          setTimeout(function() {
+            var pid = activePaymentId || "";
+            window.location.href = "/upsell.html?pid=" + encodeURIComponent(pid);
+          }, 2000);
         } else if (res.status === "rejected" || res.status === "cancelled") {
           if (pollInterval) clearInterval(pollInterval);
           if (countdownInterval) clearInterval(countdownInterval);

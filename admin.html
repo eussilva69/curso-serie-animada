@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Gerador de Histórias IA</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFF7F2;--teal:#20A5A0;--ink:#16131F;--card:#fff;--cta:#FF5D8F;--muted:#4A4458;--sun:#FFCF3D;--border:3px solid #16131F;--pop:4px 4px 0 #16131F;--font-display:"Lilita One",sans-serif;--font-body:"Figtree",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);font-family:var(--font-body);color:var(--ink);min-height:100vh;font-size:14px}
+h1,h2,h3{font-family:var(--font-display);font-weight:400}
+header{background:var(--ink);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px}
+header h1{font-size:20px}
+.wrap{max-width:800px;margin:0 auto;padding:20px 18px;display:flex;flex-direction:column;gap:20px}
+.card{background:var(--card);border:var(--border);border-radius:16px;box-shadow:var(--pop);padding:20px;display:flex;flex-direction:column;gap:14px}
+.card h2{font-size:18px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:500px){.form-grid{grid-template-columns:1fr}}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+label{font-weight:800;font-size:13px}
+input[type=text],input[type=number],input[type=email],select,textarea{padding:9px 12px;border:2.5px solid var(--ink);border-radius:10px;font-size:14px;font-family:var(--font-body);width:100%}
+.btn{padding:10px 16px;border:var(--border);border-radius:10px;box-shadow:var(--pop);font-weight:800;font-size:14px;cursor:pointer;transition:transform .12s,box-shadow .12s;font-family:var(--font-body)}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--ink)}
+.btn-primary{background:var(--cta);color:#fff}
+.btn-teal{background:var(--teal);color:#fff}
+.btn-red{background:#dc2626;color:#fff}
+.btn-green{background:#16a34a;color:#fff}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.metric{background:#f9f9f9;border:2px solid var(--ink);border-radius:12px;padding:14px;text-align:center}
+.metric .val{font-family:var(--font-display);font-size:28px;line-height:1}
+.metric .lbl{font-size:12px;color:var(--muted);margin-top:4px}
+.kill-switch-on{background:#dc2626;color:#fff}
+.kill-switch-off{background:#16a34a;color:#fff}
+.msg{padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;margin-top:4px;display:none}
+.msg.ok{background:#d1fae5;color:#065f46;border:2px solid #065f46;display:block}
+.msg.err{background:#fee2e2;color:#991b1b;border:2px solid #991b1b;display:block}
+#authBlock{display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px}
+#authBlock .box{background:#fff;border:var(--border);border-radius:20px;box-shadow:var(--pop);padding:28px 24px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px}
+</style>
+</head>
+<body>
+
+<div id="authBlock">
+  <div class="box">
+    <div style="font-size:40px">🔐</div>
+    <h2 style="font-family:var(--font-display);font-size:22px">Admin — Gerador IA</h2>
+    <p id="authMsg" style="font-size:14px;color:var(--muted)">Verificando autenticação...</p>
+    <p id="authErr" style="font-size:13px;color:#991b1b;display:none"></p>
+    <a href="/access.html" style="font-size:13px;color:var(--teal);font-weight:800">← Voltar</a>
+  </div>
+</div>
+
+<div id="adminApp" style="display:none">
+  <header>
+    <h1>⚙️ Painel Admin</h1>
+    <span id="adminEmail" style="font-size:13px;opacity:.7"></span>
+    <button onclick="signOut()" style="margin-left:auto;background:none;border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12px">Sair</button>
+  </header>
+
+  <div class="wrap">
+
+    <!-- Metrics -->
+    <div class="card">
+      <h2>📊 Métricas do Funil</h2>
+      <div class="metric-grid" id="metricsGrid">
+        <div class="metric"><div class="val" id="m-views">-</div><div class="lbl">Visualizações upsell</div></div>
+        <div class="metric"><div class="val" id="m-accepts">-</div><div class="lbl">Aceites</div></div>
+        <div class="metric"><div class="val" id="m-rejects">-</div><div class="lbl">Recusas</div></div>
+        <div class="metric"><div class="val" id="m-conv">-%</div><div class="lbl">Conversão</div></div>
+        <div class="metric"><div class="val" id="m-users">-</div><div class="lbl">Usuários do gerador</div></div>
+        <div class="metric"><div class="val" id="m-gens">-</div><div class="lbl">Gerações totais</div></div>
+        <div class="metric"><div class="val" id="m-daily-usd">$-</div><div class="lbl">Custo hoje (USD)</div></div>
+        <div class="metric"><div class="val" id="m-monthly-usd">$-</div><div class="lbl">Custo mês (USD)</div></div>
+      </div>
+      <button class="btn btn-teal" onclick="loadMetrics()" style="align-self:flex-start">🔄 Atualizar</button>
+    </div>
+
+    <!-- Kill switch -->
+    <div class="card">
+      <h2>🚨 Kill Switch</h2>
+      <p style="color:var(--muted)">Para todas as gerações de IA imediatamente. Use em caso de consumo anormal.</p>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-red" id="killSwitchOnBtn" onclick="setKillSwitch(true)">🛑 PARAR TODAS AS GERAÇÕES</button>
+        <button class="btn btn-green" id="killSwitchOffBtn" onclick="setKillSwitch(false)">✅ Reativar Gerações</button>
+      </div>
+      <div id="killMsg" class="msg"></div>
+    </div>
+
+    <!-- Config -->
+    <div class="card">
+      <h2>⚙️ Configurações</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Preço do Upsell (R$)</label>
+          <input type="number" id="cfgUpsellPrice" step="0.01" min="0">
+        </div>
+        <div class="form-group">
+          <label>Upsell ativo</label>
+          <select id="cfgUpsellEnabled">
+            <option value="true">Sim</option>
+            <option value="false">Não</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Créditos iniciais</label>
+          <input type="number" id="cfgInitialCredits" min="1">
+        </div>
+        <div class="form-group">
+          <label>Créditos por episódio</label>
+          <input type="number" id="cfgGenCost" min="1">
+        </div>
+        <div class="form-group">
+          <label>Modelo OpenAI</label>
+          <input type="text" id="cfgModel" placeholder="gpt-4o-mini">
+        </div>
+        <div class="form-group">
+          <label>Max tokens por geração</label>
+          <input type="number" id="cfgMaxTokens" min="500">
+        </div>
+        <div class="form-group">
+          <label>Limite diário USD ($)</label>
+          <input type="number" id="cfgDailyUsd" step="0.01" min="1">
+        </div>
+        <div class="form-group">
+          <label>Limite mensal USD ($)</label>
+          <input type="number" id="cfgMonthlyUsd" step="0.01" min="1">
+        </div>
+        <div class="form-group full">
+          <label>Prompt de sistema base (opcional)</label>
+          <textarea id="cfgSystemPrompt" rows="4" placeholder="Instruções adicionais para a IA..."></textarea>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveConfig()" style="align-self:flex-start">💾 Salvar Configurações</button>
+      <div id="cfgMsg" class="msg"></div>
+    </div>
+
+    <!-- Prompt Engineering -->
+    <div class="card">
+      <h2>🧠 Engenharia de Prompts</h2>
+      <p style="color:var(--muted);font-size:13px">Edite os prompts internos. Campos vazios usam o padrão do sistema. Versão salva entra em vigor na próxima geração.</p>
+      <div class="form-group">
+        <label>System Prompt Base (regras permanentes)</label>
+        <textarea id="pSystemBase" rows="6" placeholder="Deixe em branco para usar o padrão..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Instruções Extras (adicionadas ao final do system prompt)</label>
+        <textarea id="pExtraInstructions" rows="4" placeholder="Ex: Sempre mencione o produto X nas histórias de empreendedorismo..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Regras de Narração (complemento)</label>
+        <textarea id="pNarrationRules" rows="4" placeholder="Instruções adicionais para a narração..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Regras de Personagens (complemento)</label>
+        <textarea id="pCharacterRules" rows="4" placeholder="Instruções adicionais para a criação de personagens..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Regras de Animação Three.js (complemento)</label>
+        <textarea id="pAnimationRules" rows="4" placeholder="Instruções adicionais para o prompt de animação..."></textarea>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="savePrompts()" style="align-self:flex-start">💾 Salvar Prompts</button>
+        <button class="btn btn-teal" onclick="loadPrompts()" style="align-self:flex-start">🔄 Recarregar</button>
+      </div>
+      <div id="promptMsg" class="msg"></div>
+    </div>
+
+    <!-- Grant credits -->
+    <div class="card">
+      <h2>🎁 Conceder Créditos</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>E-mail do usuário</label>
+          <input type="email" id="grantEmail" placeholder="usuario@email.com">
+        </div>
+        <div class="form-group">
+          <label>Quantidade de créditos</label>
+          <input type="number" id="grantCredits" min="1" placeholder="50">
+        </div>
+        <div class="form-group full">
+          <label>Motivo (opcional)</label>
+          <input type="text" id="grantReason" placeholder="reembolso, cortesia...">
+        </div>
+      </div>
+      <button class="btn btn-teal" onclick="grantCredits()" style="align-self:flex-start">+ Conceder Créditos</button>
+      <div id="grantMsg" class="msg"></div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey:"AIzaSyDsktFDa7_zrG10KkY02PzoG8sRzQhQuyU",
+  authDomain:"personal-859c7.firebaseapp.com",
+  projectId:"personal-859c7"
+});
+var auth = firebase.auth();
+var idToken = null;
+
+auth.onAuthStateChanged(function(user) {
+  if (!user) {
+    document.getElementById('authMsg').textContent = 'Não autenticado.';
+    document.getElementById('authErr').style.display = 'block';
+    document.getElementById('authErr').textContent = 'Acesse via link no e-mail de administrador.';
+    return;
+  }
+  user.getIdToken().then(function(t) {
+    idToken = t;
+    setInterval(function() { user.getIdToken(true).then(function(t) { idToken = t; }); }, 50*60*1000);
+    // Verify admin access
+    return fetch('/api/admin/dashboard', { headers: { Authorization: 'Bearer ' + t } });
+  }).then(function(r) {
+    if (r.status === 403) {
+      document.getElementById('authErr').textContent = 'Acesso negado. Conta sem permissão de administrador.';
+      document.getElementById('authErr').style.display = 'block';
+      document.getElementById('authMsg').textContent = '';
+      return;
+    }
+    document.getElementById('authBlock').style.display = 'none';
+    document.getElementById('adminApp').style.display = 'block';
+    document.getElementById('adminEmail').textContent = user.email || '';
+    loadMetrics();
+    loadConfig();
+    loadPrompts();
+    return r.json();
+  }).then(function(d) {
+    if (d) populateMetrics(d);
+  }).catch(function(e) {
+    document.getElementById('authErr').textContent = e.message;
+    document.getElementById('authErr').style.display = 'block';
+  });
+});
+
+function signOut() { auth.signOut().then(function() { window.location.href = '/access.html'; }); }
+
+function api(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' }, opts.headers || {});
+  return fetch(path, opts).then(function(r) { return r.json().then(function(d) { return { status: r.status, data: d }; }); });
+}
+
+function loadMetrics() {
+  api('/api/admin/dashboard').then(function(res) {
+    if (res.status === 200) populateMetrics(res.data);
+  });
+}
+
+function populateMetrics(d) {
+  document.getElementById('m-views').textContent = d.upsell_views || 0;
+  document.getElementById('m-accepts').textContent = d.upsell_accepts || 0;
+  document.getElementById('m-rejects').textContent = d.upsell_rejects || 0;
+  document.getElementById('m-conv').textContent = (d.conversion_rate || 0) + '%';
+  document.getElementById('m-users').textContent = d.generator_users || 0;
+  document.getElementById('m-gens').textContent = d.total_generations || 0;
+  document.getElementById('m-daily-usd').textContent = '$' + Number(d.daily_usd_used || 0).toFixed(3);
+  document.getElementById('m-monthly-usd').textContent = '$' + Number(d.monthly_usd_used || 0).toFixed(2);
+}
+
+function loadConfig() {
+  api('/api/admin/config').then(function(res) {
+    if (res.status !== 200) return;
+    var d = res.data;
+    document.getElementById('cfgUpsellPrice').value = d.upsell_price || 19.90;
+    document.getElementById('cfgUpsellEnabled').value = d.upsell_enabled ? 'true' : 'false';
+    document.getElementById('cfgInitialCredits').value = d.initial_credits || 50;
+    document.getElementById('cfgGenCost').value = d.generation_credits_cost || 5;
+    document.getElementById('cfgModel').value = d.openai_model || 'gpt-4o-mini';
+    document.getElementById('cfgMaxTokens').value = d.max_tokens_per_generation || 4000;
+    document.getElementById('cfgDailyUsd').value = d.daily_usd_limit || 10;
+    document.getElementById('cfgMonthlyUsd').value = d.monthly_usd_limit || 100;
+    document.getElementById('cfgSystemPrompt').value = d.system_prompt_base || '';
+
+    // Kill switch state
+    var ks = d.generation_kill_switch;
+    document.getElementById('killSwitchOnBtn').style.display = ks ? 'none' : '';
+    document.getElementById('killSwitchOffBtn').style.display = ks ? '' : 'none';
+  });
+}
+
+function saveConfig() {
+  var body = {
+    upsell_price: parseFloat(document.getElementById('cfgUpsellPrice').value),
+    upsell_enabled: document.getElementById('cfgUpsellEnabled').value === 'true',
+    initial_credits: parseInt(document.getElementById('cfgInitialCredits').value),
+    generation_credits_cost: parseInt(document.getElementById('cfgGenCost').value),
+    openai_model: document.getElementById('cfgModel').value.trim(),
+    max_tokens_per_generation: parseInt(document.getElementById('cfgMaxTokens').value),
+    daily_usd_limit: parseFloat(document.getElementById('cfgDailyUsd').value),
+    monthly_usd_limit: parseFloat(document.getElementById('cfgMonthlyUsd').value),
+    system_prompt_base: document.getElementById('cfgSystemPrompt').value
+  };
+  api('/api/admin/config', { method: 'POST', body: JSON.stringify(body) }).then(function(res) {
+    var el = document.getElementById('cfgMsg');
+    if (res.status === 200) { el.className = 'msg ok'; el.textContent = '✅ Configurações salvas!'; }
+    else { el.className = 'msg err'; el.textContent = res.data.error || 'Erro ao salvar.'; }
+    setTimeout(function() { el.className = 'msg'; el.textContent = ''; }, 4000);
+  });
+}
+
+function setKillSwitch(enabled) {
+  if (enabled && !confirm('Parar TODAS as gerações imediatamente?')) return;
+  api('/api/admin/kill-switch', { method: 'POST', body: JSON.stringify({ enabled: enabled }) }).then(function(res) {
+    var el = document.getElementById('killMsg');
+    if (res.status === 200) {
+      el.className = 'msg ok';
+      el.textContent = enabled ? '🛑 Gerações suspensas.' : '✅ Gerações reativadas.';
+      document.getElementById('killSwitchOnBtn').style.display = enabled ? 'none' : '';
+      document.getElementById('killSwitchOffBtn').style.display = enabled ? '' : 'none';
+    } else {
+      el.className = 'msg err';
+      el.textContent = res.data.error || 'Erro.';
+    }
+    setTimeout(function() { el.className = 'msg'; el.textContent = ''; }, 4000);
+  });
+}
+
+function loadPrompts() {
+  api('/api/admin/prompts').then(function(res) {
+    if (res.status !== 200) return;
+    var d = res.data;
+    document.getElementById('pSystemBase').value = d.system_base || '';
+    document.getElementById('pExtraInstructions').value = d.extra_instructions || '';
+    document.getElementById('pNarrationRules').value = d.narration_rules || '';
+    document.getElementById('pCharacterRules').value = d.character_rules || '';
+    document.getElementById('pAnimationRules').value = d.animation_rules || '';
+  });
+}
+
+function savePrompts() {
+  var body = {
+    system_base: document.getElementById('pSystemBase').value,
+    extra_instructions: document.getElementById('pExtraInstructions').value,
+    narration_rules: document.getElementById('pNarrationRules').value,
+    character_rules: document.getElementById('pCharacterRules').value,
+    animation_rules: document.getElementById('pAnimationRules').value
+  };
+  api('/api/admin/prompts', { method: 'POST', body: JSON.stringify(body) }).then(function(res) {
+    var el = document.getElementById('promptMsg');
+    if (res.status === 200) { el.className = 'msg ok'; el.textContent = '✅ Prompts salvos! Entram em vigor na próxima geração.'; }
+    else { el.className = 'msg err'; el.textContent = res.data.error || 'Erro ao salvar.'; }
+    setTimeout(function() { el.className = 'msg'; el.textContent = ''; }, 5000);
+  });
+}
+
+function grantCredits() {
+  var body = {
+    email: document.getElementById('grantEmail').value.trim(),
+    credits: parseInt(document.getElementById('grantCredits').value),
+    reason: document.getElementById('grantReason').value.trim()
+  };
+  if (!body.email || !body.credits) { alert('E-mail e quantidade são obrigatórios.'); return; }
+  api('/api/admin/grant-credits', { method: 'POST', body: JSON.stringify(body) }).then(function(res) {
+    var el = document.getElementById('grantMsg');
+    if (res.status === 200) {
+      el.className = 'msg ok';
+      el.textContent = '✅ ' + body.credits + ' créditos concedidos para ' + body.email + '.';
+      document.getElementById('grantEmail').value = '';
+      document.getElementById('grantCredits').value = '';
+      document.getElementById('grantReason').value = '';
+    } else {
+      el.className = 'msg err';
+      el.textContent = res.data.error || 'Erro ao conceder.';
+    }
+    setTimeout(function() { el.className = 'msg'; el.textContent = ''; }, 5000);
+  });
+}
+</script>
+</body>
+</html>

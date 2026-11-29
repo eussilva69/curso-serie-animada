@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users: can read own doc; can update only non-sensitive fields
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && !('credits' in request.resource.data)
+        && !('has_generator' in request.resource.data)
+        && !('has_course' in request.resource.data)
+        && !('is_admin' in request.resource.data)
+        && !('credits_reserved' in request.resource.data)
+        && !('daily_tokens_used' in request.resource.data)
+        && !('reserved_until' in request.resource.data);
+      allow create: if false; // backend only
+      allow delete: if false;
+    }
+
+    // Projects: full CRUD by owner only
+    match /projects/{id} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Episodes: read by owner; write backend only
+    match /episodes/{id} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Generations: read by owner; write backend only
+    match /generations/{id} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Credits ledger: read by owner; write backend only
+    match /credits_ledger/{id} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Payments: backend only
+    match /payments/{id} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Admin config: backend only
+    match /admin_config/{id} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Funnel events: authenticated write; no client read
+    match /funnel_events/{id} {
+      allow create: if request.auth != null;
+      allow read: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

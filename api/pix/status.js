@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import fs from 'fs';
 import path from 'path';
+import { getFirebaseAdmin } from '../lib/firebase-admin.js';
 
 const sentEmails = new Set();
 
@@ -140,6 +141,16 @@ export default async function handler(req, res) {
 
     let emailResult = null;
     let emailError = null;
+
+    // Update Firestore course payment status (non-blocking)
+    if (status === 'approved') {
+      try {
+        const { db } = getFirebaseAdmin();
+        await db.collection('payments').doc(String(paymentId)).set(
+          { status: 'approved' }, { merge: true }
+        );
+      } catch (e) { console.warn('[Status] Firestore update failed:', e.message); }
+    }
 
     if (status === 'approved') {
       const { email: buyerEmail, name: buyerName } = extractBuyer(data, req);

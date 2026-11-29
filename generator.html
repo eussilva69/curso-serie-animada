@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de Histórias IA</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#FFF7F2;--teal:#20A5A0;--ink:#16131F;--card:#fff;--cta:#FF5D8F;
+  --muted:#4A4458;--sun:#FFCF3D;--border:3px solid #16131F;--pop:4px 4px 0 #16131F;
+  --font-display:"Lilita One",sans-serif;--font-body:"Figtree",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);background-image:radial-gradient(rgba(255,93,143,.16) 1.4px,transparent 1.6px);background-size:18px 18px;font-family:var(--font-body);color:var(--ink);font-size:15px}
+a{color:inherit}
+h1,h2,h3{font-family:var(--font-display);font-weight:400}
+
+/* Auth overlay */
+#authOverlay{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}
+#authOverlay .box{background:var(--card);border:var(--border);border-radius:20px;box-shadow:var(--pop);padding:28px 24px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px}
+#authOverlay h2{font-family:var(--font-display);font-size:24px}
+#emailInputBox{display:none;flex-direction:column;gap:10px}
+#emailInputBox input{padding:11px 14px;border:2.5px solid var(--ink);border-radius:10px;font-size:16px;font-family:var(--font-body)}
+.btn-primary{background:var(--cta);color:#fff;border:var(--border);border-radius:12px;box-shadow:var(--pop);font-family:var(--font-display);font-size:17px;padding:13px 18px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,box-shadow .12s}
+.btn-primary:hover{transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--ink)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
+
+/* Layout */
+#app{display:none;min-height:100vh;flex-direction:column}
+header{background:var(--ink);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{font-size:20px;font-family:var(--font-display)}
+.credits-badge{background:var(--sun);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font-weight:800;font-size:13px;white-space:nowrap}
+.main-layout{display:grid;grid-template-columns:260px 1fr;flex:1;min-height:0}
+@media(max-width:680px){.main-layout{grid-template-columns:1fr}}
+
+/* Sidebar */
+.sidebar{background:var(--card);border-right:var(--border);padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+@media(max-width:680px){.sidebar{display:none}}
+.sidebar-title{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.project-list{display:flex;flex-direction:column;gap:6px}
+.project-item{padding:10px 12px;border:2px solid var(--ink);border-radius:10px;cursor:pointer;font-weight:600;font-size:13px;transition:background .12s;background:#fff}
+.project-item:hover{background:#FFF3C4}
+.project-item.active{background:var(--sun);box-shadow:3px 3px 0 var(--ink)}
+.btn-new-project{background:var(--teal);color:#fff;border:var(--border);border-radius:10px;box-shadow:var(--pop);font-weight:800;font-size:13px;padding:9px 12px;cursor:pointer;width:100%}
+
+/* Content */
+.content{padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+.card{background:var(--card);border:var(--border);border-radius:16px;box-shadow:var(--pop);padding:18px;display:flex;flex-direction:column;gap:12px}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:500px){.form-grid{grid-template-columns:1fr}}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+label{font-weight:800;font-size:13px}
+textarea,select,input[type=text],input[type=number]{padding:10px 12px;border:2.5px solid var(--ink);border-radius:10px;font-size:14px;font-family:var(--font-body);width:100%;resize:vertical}
+textarea:focus,select:focus,input:focus{outline:none;border-color:var(--cta)}
+.char-count{font-size:11px;color:var(--muted);text-align:right}
+
+/* Tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab-btn{padding:8px 14px;border:2px solid var(--ink);border-radius:999px;font-weight:800;font-size:13px;cursor:pointer;background:#fff;transition:background .12s}
+.tab-btn.active{background:var(--ink);color:#fff}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* Result areas */
+.result-block{position:relative}
+.result-textarea{width:100%;min-height:160px;padding:12px;border:2px solid var(--ink);border-radius:10px;font-size:13px;font-family:monospace;line-height:1.5;resize:vertical;background:#fafafa}
+.copy-btn{position:absolute;top:8px;right:8px;background:var(--teal);color:#fff;border:2px solid var(--ink);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer}
+
+/* Loading */
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(22,19,31,.6);z-index:200;align-items:center;justify-content:center}
+.loading-overlay.show{display:flex}
+.loading-box{background:#fff;border:var(--border);border-radius:20px;box-shadow:var(--pop);padding:28px 24px;text-align:center;max-width:320px;display:flex;flex-direction:column;gap:12px}
+.spinner{width:40px;height:40px;border:4px solid #eee;border-top-color:var(--cta);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Misc */
+.empty-state{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px}
+.episode-card{border:2px solid var(--ink);border-radius:10px;padding:10px 12px;cursor:pointer;font-size:13px;transition:background .12s}
+.episode-card:hover{background:#FFF3C4}
+.badge{display:inline-block;background:var(--teal);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px}
+.error-msg{background:#fee2e2;color:#991b1b;border:2px solid #991b1b;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- Auth overlay -->
+<div id="authOverlay">
+  <div class="box">
+    <div style="font-size:40px">🤖</div>
+    <h2>Gerador de Histórias IA</h2>
+    <p id="authMsg" style="font-size:14px;color:var(--muted)">Verificando seu acesso...</p>
+    <div id="emailInputBox">
+      <label>Seu e-mail de compra</label>
+      <input type="email" id="authEmailInput" placeholder="seu@email.com" autocomplete="email">
+      <button class="btn-primary" id="completeSignInBtn">Entrar</button>
+    </div>
+    <p id="authError" style="font-size:13px;color:#991b1b;display:none"></p>
+    <p style="font-size:12px;color:var(--muted)">Não tem acesso? <a href="/access.html" style="color:var(--teal);font-weight:800">Solicite o link de acesso</a></p>
+  </div>
+</div>
+
+<!-- Main app -->
+<div id="app" style="display:none;flex-direction:column;min-height:100vh">
+  <header>
+    <h1>🤖 Gerador de Histórias IA</h1>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="credits-badge" id="creditsDisplay">⚡ <span id="creditsCount">...</span> créditos</span>
+      <button onclick="signOut()" style="background:none;border:2px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12px">Sair</button>
+    </div>
+  </header>
+
+  <div class="main-layout" style="flex:1">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-title">Meus Projetos</div>
+      <button class="btn-new-project" id="newProjectBtn">+ Novo Projeto</button>
+      <div class="project-list" id="projectList">
+        <div class="empty-state">Nenhum projeto ainda</div>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content">
+      <!-- Generation form -->
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <h2 style="font-size:20px">Gerar Episódio</h2>
+          <span id="activeProjectBadge" style="font-size:13px;color:var(--muted)">Sem projeto selecionado</span>
+        </div>
+
+        <div class="form-group full">
+          <label>Ideia da história <span style="color:var(--cta)">*</span></label>
+          <textarea id="ideaInput" rows="3" placeholder="Descreva a ideia da sua história. Ex: Um menino que descobre um portal mágico no fundo do jardim..." maxlength="2000"></textarea>
+          <div class="char-count"><span id="charCount">0</span>/2000</div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nomes dos personagens (opcional)</label>
+            <input type="text" id="charNamesInput" placeholder="João, Maria, Dr. Russo...">
+          </div>
+          <div class="form-group">
+            <label>Estilo</label>
+            <select id="styleSelect">
+              <option value="emocionante">Emocionante</option>
+              <option value="superacao">Superação</option>
+              <option value="suspense">Suspense</option>
+              <option value="comedia">Comédia</option>
+              <option value="motivacional">Motivacional</option>
+              <option value="terror">Terror</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Duração por episódio</label>
+            <select id="durationSelect">
+              <option value="30">30 segundos</option>
+              <option value="45">45 segundos</option>
+              <option value="60" selected>1 minuto</option>
+              <option value="90">1 min 30s</option>
+              <option value="120">2 minutos</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Episódio nº</label>
+            <input type="number" id="episodeNumberInput" value="1" min="1" max="999">
+          </div>
+          <div class="form-group full">
+            <label>Produto/Serviço a promover (opcional)</label>
+            <input type="text" id="productPlugInput" placeholder="Ex: curso de culinária online...">
+          </div>
+          <div class="form-group full">
+            <label>CTA final (opcional)</label>
+            <input type="text" id="ctaInput" placeholder="Ex: Siga para ver o próximo episódio!">
+          </div>
+        </div>
+
+        <div id="genError" class="error-msg" style="display:none"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <span style="font-size:13px;color:var(--muted)">Custo: <b id="genCost">5 créditos</b></span>
+          <button class="btn-primary" id="generateBtn">⚡ Gerar Episódio</button>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div class="card" id="resultsCard" style="display:none">
+        <h2 style="font-size:20px">Resultado — <span id="episodeTitleDisplay"></span></h2>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="narration">Narração</button>
+          <button class="tab-btn" data-tab="animation">Prompt Animação</button>
+          <button class="tab-btn" data-tab="scenes">Cenas</button>
+          <button class="tab-btn" data-tab="characters">Personagens</button>
+          <button class="tab-btn" data-tab="publication">Publicação</button>
+          <button class="tab-btn" data-tab="continuity">Continuidade</button>
+        </div>
+
+        <div class="tab-content active" id="tab-narration">
+          <div id="narrationMeta" style="font-size:12px;color:var(--muted);margin-bottom:8px"></div>
+          <div class="result-block">
+            <textarea class="result-textarea" id="narrationOut" readonly></textarea>
+            <button class="copy-btn" onclick="copyResult('narrationOut')">📋 Copiar</button>
+          </div>
+        </div>
+        <div class="tab-content" id="tab-animation">
+          <div class="result-block">
+            <textarea class="result-textarea" id="animationOut" rows="20" readonly></textarea>
+            <button class="copy-btn" onclick="copyResult('animationOut')">📋 Copiar</button>
+          </div>
+        </div>
+        <div class="tab-content" id="tab-scenes">
+          <div id="scenesOut"></div>
+        </div>
+        <div class="tab-content" id="tab-characters">
+          <div id="charactersOut"></div>
+        </div>
+        <div class="tab-content" id="tab-publication">
+          <div class="form-group">
+            <label>Legenda para Redes Sociais</label>
+            <div class="result-block">
+              <textarea class="result-textarea" id="captionOut" rows="4" readonly></textarea>
+              <button class="copy-btn" onclick="copyResult('captionOut')">📋 Copiar</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:12px">
+            <label>Prompt de Thumbnail</label>
+            <div class="result-block">
+              <textarea class="result-textarea" id="thumbnailOut" rows="4" readonly></textarea>
+              <button class="copy-btn" onclick="copyResult('thumbnailOut')">📋 Copiar</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:12px">
+            <label>CTA</label>
+            <div class="result-block">
+              <textarea class="result-textarea" id="ctaOut" rows="2" readonly></textarea>
+              <button class="copy-btn" onclick="copyResult('ctaOut')">📋 Copiar</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:12px">
+            <label>Sound Design</label>
+            <div class="result-block">
+              <textarea class="result-textarea" id="soundOut" rows="4" readonly></textarea>
+              <button class="copy-btn" onclick="copyResult('soundOut')">📋 Copiar</button>
+            </div>
+          </div>
+        </div>
+        <div class="tab-content" id="tab-continuity">
+          <div class="form-group">
+            <label>Resumo de Continuidade</label>
+            <div class="result-block">
+              <textarea class="result-textarea" id="continuitySummaryOut" rows="4" readonly></textarea>
+              <button class="copy-btn" onclick="copyResult('continuitySummaryOut')">📋 Copiar</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:12px">
+            <label>Conflitos em Aberto</label>
+            <div class="result-block">
+              <textarea class="result-textarea" id="conflictsOut" rows="3" readonly></textarea>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:12px">
+            <label>Gancho do Próximo Episódio</label>
+            <div class="result-block">
+              <textarea class="result-textarea" id="nextHookOut" rows="3" readonly></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn-primary" style="background:#fff;color:var(--ink);font-size:14px;padding:8px 14px" onclick="exportTxt()">📄 Exportar TXT</button>
+          <button class="btn-primary" style="background:var(--teal);font-size:14px;padding:8px 14px" id="continueBtn">▶ Gerar Próximo Episódio</button>
+        </div>
+      </div>
+
+      <!-- Episode history -->
+      <div class="card" id="historyCard" style="display:none">
+        <h2 style="font-size:18px">Episódios do Projeto</h2>
+        <div id="episodeList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <p style="font-weight:800">Gerando seu episódio...</p>
+    <p style="font-size:13px;color:var(--muted)">A IA está criando narração, prompt de animação e conteúdo completo. Aguarde alguns segundos.</p>
+  </div>
+</div>
+
+<!-- New Project Modal -->
+<div class="loading-overlay" id="projectModal" style="align-items:center">
+  <div class="loading-box" style="max-width:380px">
+    <h3 style="font-family:var(--font-display);font-size:20px">Novo Projeto</h3>
+    <input type="text" id="newProjectTitle" placeholder="Nome do projeto" style="padding:10px 12px;border:2.5px solid var(--ink);border-radius:10px;font-size:15px;font-family:var(--font-body);width:100%">
+    <select id="newProjectStyle" style="padding:10px 12px;border:2.5px solid var(--ink);border-radius:10px;font-size:14px;font-family:var(--font-body);width:100%">
+      <option value="emocionante">Emocionante</option>
+      <option value="superacao">Superação</option>
+      <option value="suspense">Suspense</option>
+      <option value="comedia">Comédia</option>
+      <option value="motivacional">Motivacional</option>
+      <option value="terror">Terror</option>
+    </select>
+    <div style="display:flex;gap:10px">
+      <button class="btn-primary" style="flex:1;font-size:15px;padding:11px" id="createProjectBtn">Criar</button>
+      <button onclick="document.getElementById('projectModal').classList.remove('show')" style="padding:11px 16px;border:var(--border);border-radius:10px;cursor:pointer;font-family:var(--font-body);font-size:14px;background:#fff">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDK (compat via CDN) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script>
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDsktFDa7_zrG10KkY02PzoG8sRzQhQuyU",
+  authDomain: "personal-859c7.firebaseapp.com",
+  projectId: "personal-859c7",
+  storageBucket: "personal-859c7.firebasestorage.app",
+  messagingSenderId: "551106777712",
+  appId: "1:551106777712:web:b712a0cb8eb937378e5ab5"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth();
+auth.useDeviceLanguage();
+
+var currentUser = null;
+var currentIdToken = null;
+var activeProject = null;
+var lastResult = null;
+
+// ---- Auth ----
+(function initAuth() {
+  var isSignInLink = auth.isSignInWithEmailLink(window.location.href);
+
+  if (isSignInLink) {
+    var email = localStorage.getItem('emailForSignIn');
+    if (email) {
+      completeSignIn(email);
+    } else {
+      document.getElementById('authMsg').textContent = 'Digite seu e-mail para concluir o acesso:';
+      document.getElementById('emailInputBox').style.display = 'flex';
+      document.getElementById('completeSignInBtn').addEventListener('click', function() {
+        completeSignIn(document.getElementById('authEmailInput').value.trim());
+      });
+      document.getElementById('authEmailInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') document.getElementById('completeSignInBtn').click();
+      });
+    }
+  } else {
+    auth.onAuthStateChanged(function(user) {
+      if (user) {
+        onSignedIn(user);
+      } else {
+        document.getElementById('authMsg').textContent = 'Acesse via link enviado ao seu e-mail.';
+      }
+    });
+  }
+
+  function completeSignIn(email) {
+    if (!email || !email.includes('@')) {
+      showAuthError('Digite um e-mail válido.');
+      return;
+    }
+    document.getElementById('completeSignInBtn').disabled = true;
+    document.getElementById('authMsg').textContent = 'Verificando...';
+    localStorage.setItem('emailForSignIn', email);
+    auth.signInWithEmailLink(email, window.location.href)
+      .then(function(result) {
+        localStorage.removeItem('emailForSignIn');
+        history.replaceState({}, '', '/generator.html');
+        onSignedIn(result.user);
+      })
+      .catch(function(err) {
+        showAuthError('Link inválido ou expirado. ' + (err.message || '') + ' Solicite um novo link em /access.html');
+        document.getElementById('completeSignInBtn').disabled = false;
+        localStorage.removeItem('emailForSignIn');
+      });
+  }
+})();
+
+function onSignedIn(user) {
+  currentUser = user;
+  user.getIdToken().then(function(token) {
+    currentIdToken = token;
+    // Auto-refresh token every 50 min
+    setInterval(function() {
+      user.getIdToken(true).then(function(t) { currentIdToken = t; }).catch(function() {});
+    }, 50 * 60 * 1000);
+    document.getElementById('authOverlay').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    loadProjects();
+    loadCredits();
+  }).catch(function() {
+    showAuthError('Erro ao verificar credenciais. Tente novamente.');
+  });
+}
+
+function showAuthError(msg) {
+  var el = document.getElementById('authError');
+  el.textContent = msg;
+  el.style.display = 'block';
+  document.getElementById('authMsg').textContent = '';
+}
+
+function signOut() {
+  auth.signOut().then(function() { window.location.href = '/access.html'; });
+}
+
+// ---- API helper ----
+function api(path, opts) {
+  opts = opts || {};
+  opts.headers = opts.headers || {};
+  opts.headers['Authorization'] = 'Bearer ' + currentIdToken;
+  opts.headers['Content-Type'] = opts.headers['Content-Type'] || 'application/json';
+  return fetch(path, opts).then(function(r) {
+    return r.json().then(function(d) { return { status: r.status, data: d }; });
+  });
+}
+
+// ---- Credits ----
+function loadCredits() {
+  api('/api/user/me').then(function(res) {
+    if (res.status === 200) updateCreditsDisplay(res.data.credits);
+  }).catch(function() {});
+}
+
+function updateCreditsDisplay(n) {
+  if (typeof n === 'number') document.getElementById('creditsCount').textContent = n;
+}
+
+// ---- Projects ----
+function loadProjects() {
+  api('/api/projects').then(function(res) {
+    if (res.status !== 200) return;
+    var projects = res.data.projects || [];
+    renderProjectList(projects);
+  }).catch(function() {});
+}
+
+function renderProjectList(projects) {
+  var list = document.getElementById('projectList');
+  if (!projects.length) {
+    list.innerHTML = '<div class="empty-state">Nenhum projeto ainda</div>';
+    return;
+  }
+  list.innerHTML = projects.map(function(p) {
+    return '<div class="project-item' + (activeProject && activeProject.id === p.id ? ' active' : '') +
+      '" onclick="selectProject(' + JSON.stringify(JSON.stringify(p)) + ')">' +
+      '<div style="font-weight:800">' + esc(p.title) + '</div>' +
+      '<div style="font-size:11px;color:var(--muted)">' + (p.episode_count || 0) + ' episódios</div>' +
+      '<button onclick="event.stopPropagation();deleteProject(\'' + p.id + '\')" style="margin-top:4px;background:none;border:none;cursor:pointer;font-size:11px;color:#991b1b">🗑 Excluir</button>' +
+      '</div>';
+  }).join('');
+}
+
+function selectProject(pJson) {
+  activeProject = JSON.parse(pJson);
+  document.getElementById('activeProjectBadge').textContent = '📁 ' + activeProject.title;
+  document.getElementById('episodeNumberInput').value = (activeProject.episode_count || 0) + 1;
+  loadProjects();
+  loadEpisodes();
+}
+
+function deleteProject(id) {
+  if (!confirm('Excluir projeto e todos os episódios? Esta ação não pode ser desfeita.')) return;
+  api('/api/projects/' + id, { method: 'DELETE' }).then(function() {
+    if (activeProject && activeProject.id === id) {
+      activeProject = null;
+      document.getElementById('activeProjectBadge').textContent = 'Sem projeto selecionado';
+      document.getElementById('historyCard').style.display = 'none';
+    }
+    loadProjects();
+  });
+}
+
+document.getElementById('newProjectBtn').addEventListener('click', function() {
+  document.getElementById('newProjectTitle').value = '';
+  document.getElementById('projectModal').classList.add('show');
+  setTimeout(function() { document.getElementById('newProjectTitle').focus(); }, 100);
+});
+
+document.getElementById('createProjectBtn').addEventListener('click', function() {
+  var title = document.getElementById('newProjectTitle').value.trim();
+  if (!title) return;
+  api('/api/projects', {
+    method: 'POST',
+    body: JSON.stringify({ title: title, style: document.getElementById('newProjectStyle').value })
+  }).then(function(res) {
+    if (res.status === 201) {
+      document.getElementById('projectModal').classList.remove('show');
+      selectProject(JSON.stringify(res.data));
+      loadProjects();
+    }
+  });
+});
+
+// ---- Episodes ----
+function loadEpisodes() {
+  if (!activeProject) return;
+  api('/api/projects/' + activeProject.id + '/episodes').then(function(res) {
+    if (res.status !== 200) return;
+    var episodes = res.data.episodes || [];
+    renderEpisodeHistory(episodes);
+  });
+}
+
+function renderEpisodeHistory(episodes) {
+  var card = document.getElementById('historyCard');
+  var list = document.getElementById('episodeList');
+  if (!episodes.length) { card.style.display = 'none'; return; }
+  card.style.display = 'flex';
+  list.innerHTML = episodes.map(function(ep) {
+    return '<div class="episode-card" onclick="loadEpisodeIntoTabs(' + JSON.stringify(JSON.stringify(ep)) + ')">' +
+      '<span class="badge">Ep ' + ep.number + '</span> <b>' + esc(ep.title || 'Episódio ' + ep.number) + '</b>' +
+      '<div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc((ep.summary || '').slice(0, 80)) + '...</div>' +
+      '</div>';
+  }).join('');
+}
+
+function loadEpisodeIntoTabs(epJson) {
+  var ep = JSON.parse(epJson);
+  populateResults({
+    episode_title: ep.title,
+    narration: ep.narration,
+    word_count: ep.word_count,
+    estimated_duration_seconds: ep.estimated_duration_seconds,
+    animation_prompt: ep.animation_prompt,
+    social_caption: ep.social_caption,
+    thumbnail_prompt: ep.thumbnail_prompt,
+    sound_design: ep.sound_design,
+    cta: ep.cta,
+    characters: ep.characters || (activeProject ? activeProject.characters : []),
+    environments: ep.environments || [],
+    scenes: ep.scenes || [],
+    continuity_summary: ep.continuity_summary || ep.summary,
+    unresolved_conflicts: ep.unresolved_conflicts,
+    next_episode_hook: ep.next_episode_hook
+  });
+}
+
+// ---- Generation ----
+document.getElementById('ideaInput').addEventListener('input', function() {
+  document.getElementById('charCount').textContent = this.value.length;
+});
+
+document.getElementById('generateBtn').addEventListener('click', function() {
+  var idea = document.getElementById('ideaInput').value.trim();
+  if (!idea) { showGenError('A ideia da história é obrigatória.'); return; }
+
+  var idempotencyKey = generateUUID();
+  var payload = {
+    idempotency_key: idempotencyKey,
+    project_id: activeProject ? activeProject.id : null,
+    episode_number: parseInt(document.getElementById('episodeNumberInput').value) || 1,
+    idea: idea,
+    style: document.getElementById('styleSelect').value,
+    duration_seconds: parseInt(document.getElementById('durationSelect').value),
+    total_episodes: 1,
+    product_plug: document.getElementById('productPlugInput').value.trim(),
+    cta_goal: document.getElementById('ctaInput').value.trim()
+  };
+
+  hideGenError();
+  document.getElementById('loadingOverlay').classList.add('show');
+  document.getElementById('generateBtn').disabled = true;
+
+  api('/api/generate/story', { method: 'POST', body: JSON.stringify(payload) })
+    .then(function(res) {
+      document.getElementById('loadingOverlay').classList.remove('show');
+      document.getElementById('generateBtn').disabled = false;
+      if (res.status === 200) {
+        lastResult = res.data;
+        populateResults(res.data);
+        updateCreditsDisplay(res.data.credits_remaining);
+        if (activeProject) {
+          activeProject.episode_count = (activeProject.episode_count || 0) + 1;
+          document.getElementById('episodeNumberInput').value = activeProject.episode_count + 1;
+          loadEpisodes();
+          loadProjects();
+        }
+      } else {
+        showGenError(res.data.error || 'Erro ao gerar. Tente novamente.');
+      }
+    })
+    .catch(function(e) {
+      document.getElementById('loadingOverlay').classList.remove('show');
+      document.getElementById('generateBtn').disabled = false;
+      showGenError('Erro de conexão: ' + e.message);
+    });
+});
+
+function populateResults(data) {
+  document.getElementById('episodeTitleDisplay').textContent = data.episode_title || '';
+
+  // Narration tab
+  document.getElementById('narrationOut').value = data.narration || '';
+  var wc = data.word_count || 0;
+  var estSec = data.estimated_duration_seconds || 0;
+  document.getElementById('narrationMeta').textContent =
+    wc ? (wc + ' palavras · ~' + estSec + 's estimado') : '';
+
+  // Animation prompt tab
+  document.getElementById('animationOut').value = data.animation_prompt || '';
+
+  // Publication tab
+  document.getElementById('captionOut').value = data.social_caption || '';
+  document.getElementById('thumbnailOut').value = data.thumbnail_prompt || '';
+  document.getElementById('ctaOut').value = data.cta || '';
+  document.getElementById('soundOut').value = data.sound_design || '';
+
+  // Continuity tab
+  document.getElementById('continuitySummaryOut').value = data.continuity_summary || '';
+  document.getElementById('conflictsOut').value = data.unresolved_conflicts || '';
+  document.getElementById('nextHookOut').value = data.next_episode_hook || '';
+
+  // Characters tab
+  var chars = data.characters || [];
+  document.getElementById('charactersOut').innerHTML = chars.length
+    ? chars.map(function(c) {
+        return '<div style="border:2px solid var(--ink);border-radius:10px;padding:12px;margin-bottom:10px">' +
+          '<b>' + esc(c.name) + '</b> · ' + esc(c.age) + ' · ID: <code>' + esc(c.id) + '</code><br>' +
+          '<span style="font-size:12px;color:var(--muted)">Aparência: ' + esc(c.appearance) + '</span><br>' +
+          '<span style="font-size:12px">Roupa: ' + esc(c.clothing) + '</span><br>' +
+          '<span style="font-size:12px">Personalidade: ' + esc(c.personality) + '</span><br>' +
+          '<span style="font-size:12px">Movimentação: ' + esc(c.movement_style) + '</span>' +
+          '</div>';
+      }).join('')
+    : '<p style="color:var(--muted);font-size:14px">Nenhum personagem definido.</p>';
+
+  // Scenes tab
+  var scenes = data.scenes || [];
+  document.getElementById('scenesOut').innerHTML = scenes.length
+    ? scenes.map(function(s) {
+        return '<div style="border:2px solid var(--ink);border-radius:10px;padding:12px;margin-bottom:10px">' +
+          '<div style="font-weight:800;margin-bottom:6px">Cena ' + s.scene_number + ' &nbsp;' +
+            '<span style="font-size:12px;font-weight:400;color:var(--muted)">' + esc(s.time_start) + ' → ' + esc(s.time_end) + '</span></div>' +
+          '<div style="font-size:13px;background:#f9f9f9;border-radius:6px;padding:8px;margin-bottom:6px;font-style:italic">"' + esc(s.narration_excerpt) + '"</div>' +
+          '<div style="font-size:12px;display:flex;flex-direction:column;gap:3px">' +
+            '<span>📍 <b>Ambiente:</b> ' + esc(s.environment_id) + '</span>' +
+            '<span>👤 <b>Personagens:</b> ' + esc((s.characters_present || []).join(', ')) + '</span>' +
+            '<span>🎬 <b>Câmera:</b> ' + esc(s.camera_framing) + ' — ' + esc(s.camera_movement) + '</span>' +
+            '<span>🎭 <b>Ações:</b> ' + esc(s.character_actions) + '</span>' +
+            '<span>😊 <b>Expressões:</b> ' + esc(s.facial_expressions) + '</span>' +
+            '<span>💡 <b>Iluminação:</b> ' + esc(s.lighting_notes) + '</span>' +
+            '<span>🔊 <b>Sons:</b> ' + esc(s.sound_effects) + '</span>' +
+            '<span>🎵 <b>Música:</b> ' + esc(s.music) + '</span>' +
+            '<span>⏭ <b>Transição:</b> ' + esc(s.transition) + '</span>' +
+          '</div></div>';
+      }).join('')
+    : '<p style="color:var(--muted);font-size:14px">Nenhuma cena gerada.</p>';
+
+  // Quality warnings
+  if (data.quality_warnings && data.quality_warnings.length > 0) {
+    var warn = document.createElement('div');
+    warn.style.cssText = 'background:#fef3c7;border:2px solid #d97706;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px';
+    warn.innerHTML = '⚠️ <b>Avisos de qualidade:</b> ' + data.quality_warnings.map(esc).join(' · ');
+    document.getElementById('resultsCard').prepend(warn);
+  }
+
+  document.getElementById('resultsCard').style.display = 'flex';
+  document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  activateTab('narration');
+}
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    activateTab(this.dataset.tab);
+  });
+});
+
+function activateTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
+  var btn = document.querySelector('[data-tab="' + name + '"]');
+  var content = document.getElementById('tab-' + name);
+  if (btn) btn.classList.add('active');
+  if (content) content.classList.add('active');
+}
+
+// Continue story
+document.getElementById('continueBtn').addEventListener('click', function() {
+  if (activeProject) {
+    document.getElementById('episodeNumberInput').value = activeProject.episode_count + 1;
+  }
+  document.getElementById('ideaInput').value = '';
+  document.getElementById('charCount').textContent = '0';
+  document.getElementById('ideaInput').focus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+// Copy helper
+window.copyResult = function(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  navigator.clipboard.writeText(el.value || el.textContent || '').then(function() {
+    var prev = el.nextElementSibling;
+    if (prev && prev.classList.contains('copy-btn')) {
+      prev.textContent = '✅ Copiado!';
+      setTimeout(function() { prev.textContent = '📋 Copiar'; }, 2000);
+    }
+  });
+};
+
+// Export TXT
+window.exportTxt = function() {
+  if (!lastResult) return;
+  var d = lastResult;
+  var txt = [
+    '=== ' + (d.episode_title || 'Episódio') + ' ===',
+    '', '--- NARRAÇÃO ---', d.narration || '',
+    '', '--- PROMPT DE ANIMAÇÃO THREE.JS ---', d.animation_prompt || '',
+    '', '--- LEGENDA REDES SOCIAIS ---', d.social_caption || '',
+    '', '--- PROMPT THUMBNAIL ---', d.thumbnail_prompt || '',
+    '', '--- CTA ---', d.cta_suggestion || '',
+    '', '--- RESUMO ---', d.summary || ''
+  ].join('\n');
+  var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (d.episode_title || 'episodio').replace(/\s+/g, '_').slice(0, 50) + '.txt';
+  a.click();
+};
+
+// Helpers
+function showGenError(msg) {
+  var el = document.getElementById('genError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function hideGenError() {
+  document.getElementById('genError').style.display = 'none';
+}
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+</script>
+</body>
+</html>

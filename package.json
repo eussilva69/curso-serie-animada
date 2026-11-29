@@ -7,6 +7,8 @@
     "start": "python server.py 500"
   },
   "dependencies": {
-    "nodemailer": "^6.9.16"
+    "nodemailer": "^6.9.16",
+    "jose": "^5.0.0",
+    "openai": "^4.0.0"
   }
 }

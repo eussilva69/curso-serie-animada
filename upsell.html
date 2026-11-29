@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oferta Exclusiva — Gerador de Histórias IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #FFF7F2; --paper: #FFE3EC; --teal: #20A5A0; --sun: #FFCF3D; --ink: #16131F;
+  --card: #FFFFFF; --muted: #4A4458; --cta: #FF5D8F; --pink: #FF8FB1;
+  --font-display: "Lilita One", "Arial Black", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --line: 3px solid var(--ink); --pop: 4px 4px 0 var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); background-image: radial-gradient(rgba(255,93,143,.16) 1.4px, transparent 1.6px); background-size: 18px 18px; color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.5; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; }
+h1 { font-size: clamp(28px,8vw,46px); line-height: 1.1; }
+h2 { font-size: clamp(22px,6vw,32px); line-height: 1.2; }
+p { margin: 0; }
+a { color: inherit; }
+img { max-width: 100%; display: block; }
+
+.banner { position: sticky; top: 0; z-index: 10; background: var(--ink); color: #fff; text-align: center; font-weight: 800; font-size: 14px; padding: 9px 14px; }
+.banner b { color: var(--pink); }
+
+.wrap { max-width: 560px; margin: 0 auto; padding: 0 18px; }
+section { padding: 28px 0; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.card { background: var(--card); border: var(--line); border-radius: 16px; box-shadow: var(--pop); padding: 20px; }
+.btn { display: flex; align-items: center; justify-content: center; text-align: center; font-family: var(--font-display); font-size: 20px; text-decoration: none; padding: 15px 18px; border: var(--line); border-radius: 14px; box-shadow: var(--pop); background: var(--cta); color: #fff; cursor: pointer; border: var(--line); transition: transform .12s, box-shadow .12s; }
+.btn:hover { transform: translate(-1px,-1px); box-shadow: 6px 6px 0 var(--ink); }
+.btn:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn-secondary { background: none; border: none; box-shadow: none; color: var(--muted); font-size: 14px; text-decoration: underline; cursor: pointer; padding: 8px; font-family: var(--font-body); }
+.eyebrow { display: inline-block; font-weight: 800; font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; background: var(--teal); color: #fff; padding: 4px 11px; border-radius: 999px; }
+
+.demo-box { background: var(--ink); color: #fff; border-radius: 16px; border: var(--line); padding: 20px; font-family: monospace; font-size: 13px; line-height: 1.6; }
+.demo-box .label { color: var(--sun); font-weight: 800; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+.demo-box .out { color: #a8ffb8; }
+.demo-arrow { text-align: center; font-size: 24px; padding: 8px 0; }
+
+.benefits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.benefits li { display: flex; gap: 10px; align-items: flex-start; }
+.benefits li span:first-child { font-size: 20px; flex-shrink: 0; }
+
+.price-box { background: var(--paper); border: var(--line); border-radius: 16px; box-shadow: var(--pop); padding: 20px; text-align: center; }
+.price-old { text-decoration: line-through; color: var(--muted); font-size: 16px; }
+.price-new { font-family: var(--font-display); font-size: 48px; color: var(--cta); }
+.price-sub { font-size: 14px; color: var(--muted); }
+
+/* PIX Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(22,19,31,.7); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+.modal-overlay.open { display: flex; }
+.modal { background: #fff; border: var(--line); border-radius: 20px; box-shadow: 8px 8px 0 var(--ink); padding: 24px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; max-height: 90vh; overflow-y: auto; }
+.modal h3 { font-family: var(--font-display); font-size: 22px; margin: 0; }
+.qr-img { border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; margin: 0 auto; max-width: 200px; }
+.qr-img img { width: 100%; display: block; }
+.pix-code-wrap { background: #f5f5f5; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; font-family: monospace; font-size: 11px; word-break: break-all; color: #333; }
+.copy-btn { background: var(--teal); color: #fff; border: var(--line); border-radius: 10px; box-shadow: var(--pop); font-weight: 800; font-size: 15px; padding: 12px; cursor: pointer; font-family: var(--font-body); }
+.status-badge { text-align: center; font-weight: 800; font-size: 14px; padding: 8px; border-radius: 10px; background: #f0f0f0; }
+.status-badge.approved { background: #d1fae5; color: #065f46; }
+.status-badge.rejected { background: #fee2e2; color: #991b1b; }
+</style>
+</head>
+<body>
+
+<div class="banner">
+  🎉 Sua compra foi aprovada! <b>Oferta exclusiva por tempo limitado</b>
+</div>
+
+<div class="wrap">
+  <section class="stack">
+    <span class="eyebrow">Oferta Especial</span>
+    <h1>Sua compra foi aprovada! Mas antes de começar, que tal automatizar a parte mais trabalhosa da criação dos seus vídeos?</h1>
+    <p class="lead" style="font-size:18px;color:var(--muted)">Você não precisa mais perder horas criando histórias, narrações e prompts. Descreva sua ideia e deixe nossa inteligência artificial fazer o trabalho por você.</p>
+  </section>
+
+  <!-- Demo visual -->
+  <section>
+    <div class="stack">
+      <h2>Veja como funciona</h2>
+      <div class="demo-box">
+        <div class="label">Sua ideia (você digita)</div>
+        <div>"Um garoto encontra um cachorro perdido e os dois embarcam em uma aventura"</div>
+      </div>
+      <div class="demo-arrow">⬇️</div>
+      <div class="demo-box">
+        <div class="label">Narração pronta para ElevenLabs</div>
+        <div class="out">"Pedro não esperava que aquela chuva mudaria sua vida para sempre. Enquanto corria para casa, um latido fraco chamou sua atenção. Ali, embaixo de um banco, estava o menor e mais assustado cachorrinho que ele já viu..."</div>
+      </div>
+      <div class="demo-arrow">⬇️</div>
+      <div class="demo-box">
+        <div class="label">Prompt Three.js para Claude Code</div>
+        <div class="out">"Crie uma animação 3D completa em Three.js com formato 1080×1920px. Pedro tem 12 anos, cabelo castanho escuro, usa jaqueta azul... Cena 1 (0-3s): câmera lateral, Pedro correndo na chuva, expressão surpresa..."</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Benefits -->
+  <section>
+    <div class="card stack">
+      <h2>O que você recebe</h2>
+      <ul class="benefits">
+        <li><span>⚡</span><span><b>Histórias completas em segundos</b> — do tema ao roteiro final</span></li>
+        <li><span>🎙️</span><span><b>Narrações prontas para o ElevenLabs</b> — sem instruções técnicas misturadas</span></li>
+        <li><span>🎬</span><span><b>Prompts profissionais para Three.js</b> — com timeline cena a cena, 1080×1920</span></li>
+        <li><span>📺</span><span><b>Histórias divididas em episódios</b> — com gancho para continuar assistindo</span></li>
+        <li><span>🧬</span><span><b>Consistência de personagens</b> — aparência e personalidade preservadas entre episódios</span></li>
+        <li><span>🚀</span><span><b>Mais produção, menos trabalho</b> — 10x mais rápido do que escrever manualmente</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Price -->
+  <section>
+    <div class="price-box stack">
+      <div>
+        <div class="price-old">De R$49,90</div>
+        <div class="price-new" id="upsellPriceDisplay">R$19,90</div>
+        <div class="price-sub">pagamento único • acesso imediato</div>
+      </div>
+      <button class="btn" id="btnAcceptUpsell">🤖 QUERO MEU GERADOR DE HISTÓRIAS</button>
+      <button class="btn-secondary" id="btnRejectUpsell">Não, obrigado. Prefiro criar minhas histórias manualmente.</button>
+    </div>
+  </section>
+
+  <!-- Credits info -->
+  <section>
+    <div class="card" style="font-size:14px;color:var(--muted);text-align:center">
+      <b>50 créditos inclusos</b> na compra — cada episódio usa 5 créditos.<br>
+      Ou seja, você já tem <b>10 episódios completos</b> para começar agora.
+    </div>
+  </section>
+</div>
+
+<!-- PIX Modal -->
+<div class="modal-overlay" id="pixModal">
+  <div class="modal">
+    <h3>💳 Pague com Pix</h3>
+    <p style="font-size:14px;color:var(--muted)">Escaneie o QR Code ou copie a chave Pix abaixo:</p>
+    <div class="qr-img" id="qrImgWrap" style="display:none"><img id="qrImg" src="" alt="QR Code Pix"></div>
+    <div class="pix-code-wrap" id="pixCodeText" style="display:none"></div>
+    <button class="copy-btn" id="copyPixBtn">📋 Copiar chave Pix</button>
+    <div class="status-badge" id="pixStatusBadge">⏳ Aguardando pagamento...</div>
+    <p style="font-size:12px;color:var(--muted);text-align:center">O acesso será liberado automaticamente após a confirmação. Você receberá um e-mail com o link de acesso.</p>
+    <button class="btn-secondary" onclick="closeModal()">✕ Fechar</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  var coursePid = params.get('pid') || '';
+
+  // Record funnel view
+  fetch('/api/funnel-event', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'upsell_view', pid: coursePid })
+  }).catch(function() {});
+
+  // Poll vars
+  var upsellPaymentId = null;
+  var pollInterval = null;
+  var pollCount = 0;
+
+  // Load upsell price
+  fetch('/api/admin/public-config').then(function(r) { return r.json(); }).then(function(d) {
+    if (d.upsell_price) {
+      document.getElementById('upsellPriceDisplay').textContent = 'R$' + Number(d.upsell_price).toFixed(2).replace('.', ',');
+    }
+  }).catch(function() {});
+
+  document.getElementById('btnAcceptUpsell').addEventListener('click', function() {
+    if (!coursePid) { alert('Pagamento do curso não identificado. Recarregue a página.'); return; }
+    fetch('/api/funnel-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'upsell_accept', pid: coursePid }) }).catch(function() {});
+    this.disabled = true;
+    this.textContent = 'Gerando Pix...';
+    createUpsellPix();
+  });
+
+  document.getElementById('btnRejectUpsell').addEventListener('click', function() {
+    fetch('/api/funnel-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'upsell_reject', pid: coursePid }) }).catch(function() {});
+    window.location.href = '/thanks.html?pid=' + encodeURIComponent(coursePid);
+  });
+
+  function createUpsellPix() {
+    fetch('/api/upsell/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payment_id: coursePid })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.error) { alert('Erro: ' + data.error); resetBtn(); return; }
+      upsellPaymentId = data.payment_id;
+      showPixModal(data);
+      startPolling();
+    })
+    .catch(function(e) { alert('Erro ao criar Pix: ' + e.message); resetBtn(); });
+  }
+
+  function showPixModal(data) {
+    var modal = document.getElementById('pixModal');
+    var qrWrap = document.getElementById('qrImgWrap');
+    var qrImg = document.getElementById('qrImg');
+    var codeEl = document.getElementById('pixCodeText');
+
+    if (data.qr_code_base64) {
+      qrImg.src = 'data:image/png;base64,' + data.qr_code_base64;
+      qrWrap.style.display = 'block';
+    }
+    if (data.qr_code) {
+      codeEl.textContent = data.qr_code;
+      codeEl.style.display = 'block';
+    }
+    document.getElementById('copyPixBtn').onclick = function() {
+      navigator.clipboard.writeText(data.qr_code || '').then(function() {
+        document.getElementById('copyPixBtn').textContent = '✅ Copiado!';
+        setTimeout(function() { document.getElementById('copyPixBtn').textContent = '📋 Copiar chave Pix'; }, 2000);
+      });
+    };
+    modal.classList.add('open');
+  }
+
+  window.closeModal = function() {
+    document.getElementById('pixModal').classList.remove('open');
+    if (pollInterval) clearInterval(pollInterval);
+    resetBtn();
+  };
+
+  function startPolling() {
+    pollCount = 0;
+    pollInterval = setInterval(function() {
+      pollCount++;
+      if (pollCount > 180) { clearInterval(pollInterval); return; } // 15 min max
+      fetch('/api/upsell/status?id=' + encodeURIComponent(upsellPaymentId))
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data.status === 'approved') {
+            clearInterval(pollInterval);
+            var badge = document.getElementById('pixStatusBadge');
+            badge.className = 'status-badge approved';
+            badge.textContent = '✅ Pagamento confirmado!';
+            setTimeout(function() {
+              document.getElementById('pixModal').classList.remove('open');
+              showAccessSent();
+            }, 1500);
+          } else if (data.status === 'rejected' || data.status === 'cancelled') {
+            clearInterval(pollInterval);
+            var badge = document.getElementById('pixStatusBadge');
+            badge.className = 'status-badge rejected';
+            badge.textContent = '❌ Pagamento recusado.';
+          }
+        })
+        .catch(function() {});
+    }, 5000);
+  }
+
+  function showAccessSent() {
+    document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg,#FFF7F2);font-family:Figtree,sans-serif;padding:24px"><div style="max-width:440px;text-align:center;background:#fff;border:3px solid #16131F;border-radius:20px;padding:32px;box-shadow:6px 6px 0 #16131F"><div style="font-size:48px;margin-bottom:16px">🎉</div><h2 style="font-family:Lilita One,sans-serif;font-size:28px;margin:0 0 12px">Acesso liberado!</h2><p style="font-size:16px;line-height:1.5;color:#4A4458;margin:0 0 20px">Enviamos o link de acesso para o seu e-mail. Clique nele para acessar o <b>Gerador de Histórias IA</b>.</p><p style="font-size:14px;color:#888">Não encontrou? Verifique a pasta de spam ou <a href="/access.html" style="color:#20A5A0;font-weight:800">solicite um novo link aqui</a>.</p></div></div>';
+  }
+
+  function resetBtn() {
+    var btn = document.getElementById('btnAcceptUpsell');
+    if (btn) { btn.disabled = false; btn.textContent = '🤖 QUERO MEU GERADOR DE HISTÓRIAS'; }
+  }
+})();
+</script>
+</body>
+</html>

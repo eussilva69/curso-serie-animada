@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getFirebaseAdmin } from './lib/firebase-admin.js';
 
 function getConfig() {
   const defaults = {
@@ -29,11 +30,19 @@ export default function handler(req, res) {
   const token = config.mercado_pago_access_token || '';
   const preview = token.length > 12 ? `${token.slice(0, 7)}...${token.slice(-4)}` : '';
 
+  let upsellEnabled = true;
+  try {
+    const { db } = getFirebaseAdmin();
+    const snap = await db.collection('admin_config').doc('settings').get();
+    if (snap.exists && snap.data().upsell_enabled === false) upsellEnabled = false;
+  } catch {}
+
   return res.status(200).json({
     has_token: !!token,
     token_preview: preview,
     product_price: config.product_price || 9.90,
     product_title: config.product_title || "Série Animada do Zero",
-    tutorial_url: config.tutorial_url || "https://youtu.be/xxJby0kUv08"
+    tutorial_url: config.tutorial_url || "https://youtu.be/xxJby0kUv08",
+    upsell_enabled: upsellEnabled
   });
 }
