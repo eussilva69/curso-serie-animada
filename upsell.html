@@ -176,7 +176,6 @@ section { padding: 28px 0; }
   }).catch(function() {});
 
   document.getElementById('btnAcceptUpsell').addEventListener('click', function() {
-    if (!coursePid) { alert('Pagamento do curso não identificado. Recarregue a página.'); return; }
     fetch('/api/funnel-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'upsell_accept', pid: coursePid }) }).catch(function() {});
     this.disabled = true;
     this.textContent = 'Gerando Pix...';
