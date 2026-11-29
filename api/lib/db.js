@@ -1,40 +1,73 @@
 /**
- * In-memory store with Firestore-compatible API.
- * Persists to data/store.json for local dev.
- * Production: use STORE_PATH env var or set up a real DB adapter.
+ * DB adapter: Upstash Redis (production) or in-memory JSON (local dev).
+ * Upstash REST API — no SDK, plain fetch.
+ * Collections stored as Redis Hashes: HSET col:name doc_id <json>
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { randomBytes } from 'crypto';
 import { join } from 'path';
 
-const STORE_PATH = process.env.STORE_PATH || join(process.cwd(), 'data', 'store.json');
+const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+const USE_REDIS = !!(UPSTASH_URL && UPSTASH_TOKEN);
 
+// ---- Upstash REST helpers ----
+async function redis(...args) {
+  const r = await fetch(`${UPSTASH_URL}/${args.map(encodeURIComponent).join('/')}`, {
+    headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` }
+  });
+  const json = await r.json();
+  if (json.error) throw new Error(json.error);
+  return json.result;
+}
+
+async function redisHGet(hash, field) {
+  const raw = await redis('HGET', hash, field);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+async function redisHSet(hash, field, value) {
+  await redis('HSET', hash, field, JSON.stringify(value));
+}
+
+async function redisHGetAll(hash) {
+  const result = await redis('HGETALL', hash);
+  if (!result || result.length === 0) return {};
+  const out = {};
+  for (let i = 0; i < result.length; i += 2) {
+    try { out[result[i]] = JSON.parse(result[i + 1]); } catch { out[result[i]] = result[i + 1]; }
+  }
+  return out;
+}
+
+async function redisHDel(hash, field) {
+  await redis('HDEL', hash, field);
+}
+
+// ---- In-memory fallback (local dev) ----
+const STORE_PATH = join(process.cwd(), 'data', 'store.json');
 let _store = {};
 
-function loadStore() {
+function loadLocal() {
   if (Object.keys(_store).length > 0) return;
   try {
     const dir = join(process.cwd(), 'data');
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    if (existsSync(STORE_PATH)) {
-      _store = JSON.parse(readFileSync(STORE_PATH, 'utf8'));
-    }
+    if (existsSync(STORE_PATH)) _store = JSON.parse(readFileSync(STORE_PATH, 'utf8'));
   } catch { _store = {}; }
 }
 
-function saveStore() {
-  try {
-    writeFileSync(STORE_PATH, JSON.stringify(_store, null, 2), 'utf8');
-  } catch (e) {
-    console.warn('[DB] Could not persist store:', e.message);
-  }
+function saveLocal() {
+  try { writeFileSync(STORE_PATH, JSON.stringify(_store, null, 2), 'utf8'); } catch {}
 }
 
-function getCollection(name) {
+function getLocalCol(name) {
   if (!_store[name]) _store[name] = {};
   return _store[name];
 }
 
+// ---- FieldValue shims ----
 export const FieldValue = {
   serverTimestamp: () => ({ __type: 'serverTimestamp' }),
   increment: (n) => ({ __type: 'increment', value: n }),
@@ -70,6 +103,7 @@ function applyFieldValues(existing, incoming) {
   return result;
 }
 
+// ---- DocumentSnapshot ----
 class DocumentSnapshot {
   constructor(id, data) {
     this.id = id;
@@ -79,54 +113,84 @@ class DocumentSnapshot {
   data() { return this._data ? { ...this._data } : undefined; }
 }
 
+// ---- DocumentReference ----
 class DocumentReference {
-  constructor(collectionName, id) {
-    this._col = collectionName;
+  constructor(colName, id) {
+    this._col = colName;
     this.id = id;
   }
 
   async get() {
-    loadStore();
-    const col = getCollection(this._col);
+    if (USE_REDIS) {
+      const d = await redisHGet(`col:${this._col}`, this.id);
+      return new DocumentSnapshot(this.id, d);
+    }
+    loadLocal();
+    const col = getLocalCol(this._col);
     const d = col[this.id];
     return new DocumentSnapshot(this.id, d != null ? { ...d } : null);
   }
 
   async set(data, options = {}) {
-    loadStore();
-    const col = getCollection(this._col);
-    if (options.merge && col[this.id]) {
-      col[this.id] = applyFieldValues(col[this.id], data);
-    } else {
-      col[this.id] = applyFieldValues({}, data);
+    if (USE_REDIS) {
+      let stored = data;
+      if (options.merge) {
+        const existing = await redisHGet(`col:${this._col}`, this.id) || {};
+        stored = applyFieldValues(existing, data);
+      } else {
+        stored = applyFieldValues({}, data);
+      }
+      await redisHSet(`col:${this._col}`, this.id, stored);
+      return;
     }
-    saveStore();
+    loadLocal();
+    const col = getLocalCol(this._col);
+    col[this.id] = options.merge && col[this.id]
+      ? applyFieldValues(col[this.id], data)
+      : applyFieldValues({}, data);
+    saveLocal();
   }
 
   async update(data) {
-    loadStore();
-    const col = getCollection(this._col);
+    if (USE_REDIS) {
+      const existing = await redisHGet(`col:${this._col}`, this.id);
+      if (!existing) throw Object.assign(new Error('NOT_FOUND'), { code: 5 });
+      await redisHSet(`col:${this._col}`, this.id, applyFieldValues(existing, data));
+      return;
+    }
+    loadLocal();
+    const col = getLocalCol(this._col);
     if (!col[this.id]) throw Object.assign(new Error('NOT_FOUND'), { code: 5 });
     col[this.id] = applyFieldValues(col[this.id], data);
-    saveStore();
+    saveLocal();
   }
 
   async create(data) {
-    loadStore();
-    const col = getCollection(this._col);
+    if (USE_REDIS) {
+      const existing = await redisHGet(`col:${this._col}`, this.id);
+      if (existing) throw Object.assign(new Error('ALREADY_EXISTS'), { code: 6 });
+      await redisHSet(`col:${this._col}`, this.id, applyFieldValues({}, data));
+      return;
+    }
+    loadLocal();
+    const col = getLocalCol(this._col);
     if (col[this.id]) throw Object.assign(new Error('ALREADY_EXISTS'), { code: 6 });
     col[this.id] = applyFieldValues({}, data);
-    saveStore();
+    saveLocal();
   }
 
   async delete() {
-    loadStore();
-    const col = getCollection(this._col);
-    delete col[this.id];
-    saveStore();
+    if (USE_REDIS) {
+      await redisHDel(`col:${this._col}`, this.id);
+      return;
+    }
+    loadLocal();
+    delete getLocalCol(this._col)[this.id];
+    saveLocal();
   }
 }
 
+// ---- Query ----
 class Query {
   constructor(colName) {
     this._col = colName;
@@ -165,9 +229,15 @@ class Query {
   }
 
   async get() {
-    loadStore();
-    const col = getCollection(this._col);
-    let docs = Object.entries(col).map(([id, data]) => new DocumentSnapshot(id, { ...data }));
+    let raw;
+    if (USE_REDIS) {
+      raw = await redisHGetAll(`col:${this._col}`);
+    } else {
+      loadLocal();
+      raw = getLocalCol(this._col);
+    }
+
+    let docs = Object.entries(raw).map(([id, data]) => new DocumentSnapshot(id, { ...data }));
 
     for (const { field, op, value } of this._filters) {
       docs = docs.filter(doc => {
@@ -195,65 +265,45 @@ class Query {
 
     if (this._limitN !== null) docs = docs.slice(0, this._limitN);
 
-    return {
-      empty: docs.length === 0,
-      docs,
-      forEach: (fn) => docs.forEach(fn)
-    };
+    return { empty: docs.length === 0, docs, forEach: (fn) => docs.forEach(fn) };
   }
 }
 
+// ---- CollectionReference ----
 class CollectionReference extends Query {
-  constructor(name) {
-    super(name);
-  }
-
+  constructor(name) { super(name); }
   doc(id) {
-    const docId = id || randomBytes(10).toString('hex');
-    return new DocumentReference(this._col, docId);
+    return new DocumentReference(this._col, id || randomBytes(10).toString('hex'));
   }
 }
 
-// Lightweight transaction: collect operations, apply atomically in memory
+// ---- Transaction (sequential, not truly atomic on Redis) ----
 async function runTransaction(fn) {
-  loadStore();
   const ops = [];
+  const reads = {};
 
-  const txnProxy = {
-    get: (ref) => ref.get(),
-    set: (ref, data, opts) => { ops.push({ type: 'set', ref, data, opts }); },
-    update: (ref, data) => { ops.push({ type: 'update', ref, data }); },
-    create: (ref, data) => { ops.push({ type: 'create', ref, data }); },
-    delete: (ref) => { ops.push({ type: 'delete', ref }); }
+  const txn = {
+    get: async (ref) => {
+      const snap = await ref.get();
+      reads[`${ref._col}/${ref.id}`] = snap;
+      return snap;
+    },
+    set: (ref, data, opts) => ops.push({ type: 'set', ref, data, opts }),
+    update: (ref, data) => ops.push({ type: 'update', ref, data }),
+    create: (ref, data) => ops.push({ type: 'create', ref, data }),
+    delete: (ref) => ops.push({ type: 'delete', ref })
   };
 
-  await fn(txnProxy);
+  await fn(txn);
 
   for (const op of ops) {
-    const col = getCollection(op.ref._col);
-    if (op.type === 'set') {
-      if (op.opts?.merge && col[op.ref.id]) {
-        col[op.ref.id] = applyFieldValues(col[op.ref.id], op.data);
-      } else {
-        col[op.ref.id] = applyFieldValues({}, op.data);
-      }
-    } else if (op.type === 'update') {
-      if (!col[op.ref.id]) throw Object.assign(new Error('NOT_FOUND'), { code: 5 });
-      col[op.ref.id] = applyFieldValues(col[op.ref.id], op.data);
-    } else if (op.type === 'create') {
-      if (col[op.ref.id]) throw Object.assign(new Error('ALREADY_EXISTS'), { code: 6 });
-      col[op.ref.id] = applyFieldValues({}, op.data);
-    } else if (op.type === 'delete') {
-      delete col[op.ref.id];
-    }
+    if (op.type === 'set') await op.ref.set(op.data, op.opts || {});
+    else if (op.type === 'update') await op.ref.update(op.data);
+    else if (op.type === 'create') await op.ref.create(op.data);
+    else if (op.type === 'delete') await op.ref.delete();
   }
-  saveStore();
 }
 
 export function getDb() {
-  loadStore();
-  return {
-    collection: (name) => new CollectionReference(name),
-    runTransaction
-  };
+  return { collection: (name) => new CollectionReference(name), runTransaction };
 }
