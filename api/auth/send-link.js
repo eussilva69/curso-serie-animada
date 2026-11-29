@@ -53,6 +53,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ sent: true });
   } catch (err) {
     console.error('[SendLink]', err.message);
-    return res.status(500).json({ error: 'Erro ao enviar link de acesso.' });
+    return res.status(500).json({ error: 'Erro ao enviar link de acesso.', debug: err.message });
   }
 }
