@@ -255,15 +255,11 @@ export default async function handler(req, res) {
     result = JSON.parse(response.output_text);
   } catch (aiErr) {
     await db.runTransaction(async (txn) => {
-      txn.update(userRef, {
-        credits: FieldValue.increment(creditCost),
-        credits_reserved: FieldValue.increment(-creditCost),
-        reserved_until: null
-      });
+      txn.set(userRef, { daily_count: FieldValue.increment(-1) }, { merge: true });
     });
     await genRef.update({ status: 'failed', error: aiErr.message });
     console.error('[Generate] OpenAI error:', aiErr);
-    return res.status(502).json({ error: 'Erro ao gerar conteúdo. Créditos devolvidos. Tente novamente.' });
+    return res.status(502).json({ error: 'Erro ao gerar conteúdo. Tente novamente.' });
   }
 
   // Quality validation (programmatic — no extra API calls)
