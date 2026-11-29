@@ -27,6 +27,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ sent: true });
   } catch (err) {
     console.error('[ResendLink]', err.message);
-    return res.status(500).json({ error: 'Erro ao enviar link. Tente novamente.' });
+    return res.status(500).json({ error: 'Erro ao enviar link. Tente novamente.', debug: err.message });
   }
 }
