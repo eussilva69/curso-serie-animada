@@ -101,16 +101,7 @@ document.getElementById('form').addEventListener('submit', async e => {
 
   try {
     await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
-    const cred = await signInWithEmailAndPassword(auth, email, password);
-    const token = await cred.user.getIdToken();
-    const r = await fetch('/api/user/me', { headers: { Authorization: 'Bearer ' + token } });
-    const d = await r.json();
-    if (!d.has_generator && !d.is_admin) {
-      err.textContent = 'Nenhuma compra do Gerador identificada nesta conta. Adquira o produto ou recupere sua compra.';
-      err.style.display = 'block';
-      btn.disabled = false; btn.textContent = 'Entrar na minha conta';
-      return;
-    }
+    await signInWithEmailAndPassword(auth, email, password);
     window.location.href = '/generator.html';
   } catch (e) {
     const msg = {

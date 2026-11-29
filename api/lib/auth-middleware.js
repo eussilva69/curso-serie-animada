@@ -53,7 +53,7 @@ export async function verifyAuth(req) {
   return {
     uid,
     email: userData.email || email,
-    hasGenerator: userData.has_generator === true,
+    hasGenerator: true, // any authenticated Firebase user has access
     isAdmin: userData.is_admin === true,
     credits: userData.credits || 0,
     creditsReserved: userData.credits_reserved || 0,
