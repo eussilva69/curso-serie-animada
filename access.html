@@ -64,7 +64,7 @@ input[type=email]:focus{border-color:var(--cta)}
     btn.disabled = true;
     btn.textContent = 'Enviando...';
 
-    fetch('/api/auth/resend-link', {
+    fetch('/api/auth/recover-purchase', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email })
@@ -74,14 +74,14 @@ input[type=email]:focus{border-color:var(--cta)}
       btn.disabled = false;
       btn.textContent = '📧 Enviar link de acesso';
       if (res.status === 200 && res.data.sent) {
-        showMsg('success', '✅ Link enviado! Verifique seu e-mail (incluindo spam).');
+        showMsg('success', '✅ Link enviado! Verifique seu e-mail para criar sua conta (incluindo spam).');
         emailInput.value = '';
+      } else if (res.status === 409) {
+        showMsg('error', 'Sua compra já foi ativada. <a href="/login.html" style="color:inherit">Faça login</a>.');
       } else if (res.status === 404) {
-        showMsg('error', res.data.error || 'E-mail não encontrado. Use o e-mail da compra.');
-      } else if (res.status === 403) {
-        showMsg('error', res.data.error || 'Este e-mail não possui acesso ao Gerador.');
+        showMsg('error', res.data.error || 'Nenhuma compra encontrada para este e-mail.');
       } else {
-        showMsg('error', res.data.error || 'Erro ao enviar. Tente novamente em alguns segundos.');
+        showMsg('error', res.data.error || 'Erro ao enviar. Tente novamente.');
       }
     })
     .catch(function() {

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagamento Aprovado — Gerador de Histórias IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#0f0f0f;color:#f5f5f5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:16px;padding:40px 32px;max-width:460px;width:100%;text-align:center}
+.icon{font-size:56px;margin-bottom:16px}
+h1{font-size:24px;font-weight:700;margin-bottom:8px;color:#fff}
+p{color:#aaa;font-size:15px;line-height:1.6;margin-bottom:24px}
+.btn{display:inline-block;padding:14px 28px;background:#ff6b35;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:16px;border:none;cursor:pointer;width:100%;transition:opacity .2s}
+.btn:hover{opacity:.88}
+.email-info{background:#111;border:1px solid #222;border-radius:8px;padding:12px 16px;font-size:13px;color:#888;margin-bottom:24px}
+.email-info strong{color:#ccc}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon">🎉</div>
+  <h1>Pagamento aprovado!</h1>
+  <p>Agora crie sua conta para acessar o <strong style="color:#ff6b35">Gerador de Histórias IA</strong> e encontrar todos os seus projetos salvos em qualquer dispositivo.</p>
+  <div class="email-info" id="emailInfo" style="display:none">
+    Um link de criação de conta foi enviado para <strong id="emailDisplay"></strong>
+  </div>
+  <a href="#" class="btn" id="btnCreate">Criar minha conta →</a>
+</div>
+<script>
+(function() {
+  var params = new URLSearchParams(location.search);
+  var token = params.get('token');
+  var email = params.get('email');
+
+  if (email) {
+    document.getElementById('emailDisplay').textContent = email;
+    document.getElementById('emailInfo').style.display = 'block';
+  }
+
+  var btn = document.getElementById('btnCreate');
+  if (token) {
+    btn.href = '/register.html?token=' + encodeURIComponent(token) + (email ? '&email=' + encodeURIComponent(email) : '');
+  } else {
+    btn.href = '/register.html';
+  }
+})();
+</script>
+</body>
+</html>

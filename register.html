@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criar Conta — Gerador de Histórias IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#0f0f0f;color:#f5f5f5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:16px;padding:40px 32px;max-width:420px;width:100%}
+h1{font-size:22px;font-weight:700;margin-bottom:4px;color:#fff}
+.sub{color:#888;font-size:14px;margin-bottom:28px}
+label{display:block;font-size:13px;font-weight:500;color:#ccc;margin-bottom:6px}
+.field{margin-bottom:16px}
+.pw-wrap{position:relative}
+input{width:100%;padding:12px 14px;background:#111;border:1px solid #333;border-radius:8px;color:#f5f5f5;font-size:15px;outline:none;transition:border .2s}
+input:focus{border-color:#ff6b35}
+.pw-toggle{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#666;cursor:pointer;font-size:13px;padding:4px}
+.btn{width:100%;padding:14px;background:#ff6b35;color:#fff;border:none;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px;transition:opacity .2s}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.error{background:#2a1010;border:1px solid #5a2020;color:#ff8080;border-radius:8px;padding:10px 14px;font-size:14px;margin-bottom:16px;display:none}
+.link-row{text-align:center;margin-top:20px;font-size:14px;color:#888}
+.link-row a{color:#ff6b35;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Criar minha conta</h1>
+  <p class="sub">Vinculada à sua compra do Gerador de Histórias IA</p>
+  <div class="error" id="err"></div>
+  <form id="form">
+    <div class="field">
+      <label>Nome completo</label>
+      <input type="text" id="name" placeholder="Seu nome" autocomplete="name">
+    </div>
+    <div class="field">
+      <label>E-mail</label>
+      <input type="email" id="email" placeholder="seu@email.com" autocomplete="email">
+    </div>
+    <div class="field">
+      <label>Senha</label>
+      <div class="pw-wrap">
+        <input type="password" id="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+        <button type="button" class="pw-toggle" data-target="password">Mostrar</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Confirmar senha</label>
+      <div class="pw-wrap">
+        <input type="password" id="confirm" placeholder="Repita a senha" autocomplete="new-password">
+        <button type="button" class="pw-toggle" data-target="confirm">Mostrar</button>
+      </div>
+    </div>
+    <button type="submit" class="btn" id="btn">Criar minha conta</button>
+  </form>
+  <div class="link-row">Já tenho uma conta. <a href="/login.html">Entrar</a></div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+
+const app = initializeApp({ apiKey: 'AIzaSyDsktFDa7_zrG10KkY02PzoG8sRzQhQuyU', authDomain: 'personal-859c7.firebaseapp.com', projectId: 'personal-859c7' });
+const auth = getAuth(app);
+
+const params = new URLSearchParams(location.search);
+const token = params.get('token');
+const prefillEmail = params.get('email');
+
+if (!token) {
+  document.getElementById('err').textContent = 'Link de ativação inválido. Use o link recebido no e-mail após a compra.';
+  document.getElementById('err').style.display = 'block';
+  document.getElementById('btn').disabled = true;
+}
+
+if (prefillEmail) document.getElementById('email').value = prefillEmail;
+
+// Pre-fill from token
+if (token) {
+  fetch('/api/auth/validate-token?token=' + encodeURIComponent(token))
+    .then(r => r.json()).then(d => {
+      if (d.email) document.getElementById('email').value = d.email;
+      if (d.name) document.getElementById('name').value = d.name;
+    }).catch(() => {});
+}
+
+// Toggle password visibility
+document.querySelectorAll('.pw-toggle').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.target);
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'Ocultar' : 'Mostrar';
+  });
+});
+
+document.getElementById('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = document.getElementById('err');
+  err.style.display = 'none';
+  const btn = document.getElementById('btn');
+
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const confirm = document.getElementById('confirm').value;
+
+  if (!email || !password) { err.textContent = 'Preencha todos os campos.'; err.style.display = 'block'; return; }
+  if (password !== confirm) { err.textContent = 'As senhas não coincidem.'; err.style.display = 'block'; return; }
+  if (password.length < 6) { err.textContent = 'Senha deve ter pelo menos 6 caracteres.'; err.style.display = 'block'; return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Criando conta...';
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, email, password, name })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Erro ao criar conta.');
+
+    // Sign in with custom token
+    await signInWithCustomToken(auth, data.custom_token);
+    window.location.href = '/generator.html';
+  } catch (e) {
+    err.textContent = e.message;
+    err.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Criar minha conta';
+  }
+});
+</script>
+</body>
+</html>

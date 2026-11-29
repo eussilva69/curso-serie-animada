@@ -104,6 +104,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       payment_id: upsellPaymentId,
+      buyer_email: buyerEmail,
       qr_code: poi.qr_code || '',
       qr_code_base64: poi.qr_code_base64 || '',
       amount: price

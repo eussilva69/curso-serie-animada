@@ -81,21 +81,11 @@ section { padding: 28px 0; }
 
   <!-- Demo visual -->
   <section>
-    <div class="stack">
+    <div class="stack" style="text-align:center">
       <h2>Veja como funciona</h2>
-      <div class="demo-box">
-        <div class="label">Sua ideia (você digita)</div>
-        <div>"Um garoto encontra um cachorro perdido e os dois embarcam em uma aventura"</div>
-      </div>
-      <div class="demo-arrow">⬇️</div>
-      <div class="demo-box">
-        <div class="label">Narração pronta para ElevenLabs</div>
-        <div class="out">"Pedro não esperava que aquela chuva mudaria sua vida para sempre. Enquanto corria para casa, um latido fraco chamou sua atenção. Ali, embaixo de um banco, estava o menor e mais assustado cachorrinho que ele já viu..."</div>
-      </div>
-      <div class="demo-arrow">⬇️</div>
-      <div class="demo-box">
-        <div class="label">Prompt Three.js para Claude Code</div>
-        <div class="out">"Crie uma animação 3D completa em Three.js com formato 1080×1920px. Pedro tem 12 anos, cabelo castanho escuro, usa jaqueta azul... Cena 1 (0-3s): câmera lateral, Pedro correndo na chuva, expressão surpresa..."</div>
+      <!-- COLOQUE O VÍDEO AQUI -->
+      <div style="background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:center;color:#555;font-size:14px">
+        Vídeo em breve
       </div>
     </div>
   </section>
@@ -155,6 +145,7 @@ section { padding: 28px 0; }
 (function() {
   var params = new URLSearchParams(window.location.search);
   var coursePid = params.get('pid') || '';
+  var buyerEmail = params.get('email') || '';
 
   // Record funnel view
   fetch('/api/funnel-event', {
@@ -197,6 +188,7 @@ section { padding: 28px 0; }
     .then(function(data) {
       if (data.error) { alert('Erro: ' + data.error); resetBtn(); return; }
       upsellPaymentId = data.payment_id;
+      if (data.buyer_email) buyerEmail = data.buyer_email;
       showPixModal(data);
       startPolling();
     })
@@ -261,7 +253,8 @@ section { padding: 28px 0; }
   }
 
   function showAccessSent() {
-    document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg,#FFF7F2);font-family:Figtree,sans-serif;padding:24px"><div style="max-width:440px;text-align:center;background:#fff;border:3px solid #16131F;border-radius:20px;padding:32px;box-shadow:6px 6px 0 #16131F"><div style="font-size:48px;margin-bottom:16px">🎉</div><h2 style="font-family:Lilita One,sans-serif;font-size:28px;margin:0 0 12px">Acesso liberado!</h2><p style="font-size:16px;line-height:1.5;color:#4A4458;margin:0 0 20px">Enviamos o link de acesso para o seu e-mail. Clique nele para acessar o <b>Gerador de Histórias IA</b>.</p><p style="font-size:14px;color:#888">Não encontrou? Verifique a pasta de spam ou <a href="/access.html" style="color:#20A5A0;font-weight:800">solicite um novo link aqui</a>.</p></div></div>';
+    // Redirect to payment-success; email is passed so the page can show it
+    window.location.href = '/payment-success.html' + (buyerEmail ? '?email=' + encodeURIComponent(buyerEmail) : '');
   }
 
   function resetBtn() {

@@ -337,52 +337,13 @@ var lastResult = null;
 
 // ---- Auth ----
 (function initAuth() {
-  var isSignInLink = auth.isSignInWithEmailLink(window.location.href);
-
-  if (isSignInLink) {
-    var email = localStorage.getItem('emailForSignIn');
-    if (email) {
-      completeSignIn(email);
+  auth.onAuthStateChanged(function(user) {
+    if (user) {
+      onSignedIn(user);
     } else {
-      document.getElementById('authMsg').textContent = 'Digite seu e-mail para concluir o acesso:';
-      document.getElementById('emailInputBox').style.display = 'flex';
-      document.getElementById('completeSignInBtn').addEventListener('click', function() {
-        completeSignIn(document.getElementById('authEmailInput').value.trim());
-      });
-      document.getElementById('authEmailInput').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') document.getElementById('completeSignInBtn').click();
-      });
+      window.location.href = '/login.html';
     }
-  } else {
-    auth.onAuthStateChanged(function(user) {
-      if (user) {
-        onSignedIn(user);
-      } else {
-        document.getElementById('authMsg').textContent = 'Acesse via link enviado ao seu e-mail.';
-      }
-    });
-  }
-
-  function completeSignIn(email) {
-    if (!email || !email.includes('@')) {
-      showAuthError('Digite um e-mail válido.');
-      return;
-    }
-    document.getElementById('completeSignInBtn').disabled = true;
-    document.getElementById('authMsg').textContent = 'Verificando...';
-    localStorage.setItem('emailForSignIn', email);
-    auth.signInWithEmailLink(email, window.location.href)
-      .then(function(result) {
-        localStorage.removeItem('emailForSignIn');
-        history.replaceState({}, '', '/generator.html');
-        onSignedIn(result.user);
-      })
-      .catch(function(err) {
-        showAuthError('Link inválido ou expirado. ' + (err.message || '') + ' Solicite um novo link em /access.html');
-        document.getElementById('completeSignInBtn').disabled = false;
-        localStorage.removeItem('emailForSignIn');
-      });
-  }
+  });
 })();
 
 function onSignedIn(user) {
