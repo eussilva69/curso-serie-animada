@@ -1,4 +1,4 @@
-import { getDb } from '../lib/db.js';
+import { getFirebaseAdmin } from '../lib/firebase-admin.js';
 import { sendMagicLinkToEmail } from './send-link.js';
 
 export default async function handler(req, res) {
@@ -10,7 +10,7 @@ export default async function handler(req, res) {
 
   if (!email) return res.status(400).json({ error: 'email obrigatório' });
 
-  const db = getDb();
+  const { db } = getFirebaseAdmin();
   const snap = await db.collection('users').where('email', '==', email).limit(1).get();
 
   if (snap.empty) {

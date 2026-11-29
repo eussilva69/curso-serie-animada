@@ -3,7 +3,7 @@
  * No Firebase Admin SDK required — only needs FIREBASE_PROJECT_ID.
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { getDb } from './db.js';
+import { getFirebaseAdmin } from './firebase-admin.js';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -28,7 +28,7 @@ export async function verifyAuth(req) {
   const uid = payload.sub;
   const email = payload.email || payload.user_id || uid;
 
-  const db = getDb();
+  const { db } = getFirebaseAdmin();
   // Look up user by uid first, then by email
   let userSnap = await db.collection('users').doc(uid).get();
 
