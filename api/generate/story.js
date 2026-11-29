@@ -138,7 +138,7 @@ export default async function handler(req, res) {
   if (existingGen.exists) {
     const d = existingGen.data();
     if (d.status === 'success') {
-      return res.status(200).json({ ...d.result, generation_id: idempotency_key, credits_remaining: user.credits });
+      return res.status(200).json({ ...d.result, generation_id: idempotency_key });
     }
     if (d.status === 'pending') {
       return res.status(409).json({ error: 'Geração em andamento. Aguarde.' });
@@ -153,40 +153,34 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'Limite diário de gerações atingido. Tente amanhã.' });
   }
 
-  const creditCost = config.generation_credits_cost || 5;
+  const DAILY_LIMIT = config.daily_generations_per_user || 5;
   const uid = user.uid;
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   const userRef = db.collection('users').doc(uid);
   const freshUserSnap = await userRef.get();
-  const freshUser = freshUserSnap.data();
+  const freshUser = freshUserSnap.data() || {};
 
-  await clearStaleReservation(db, uid, freshUser);
-  const currentCredits = freshUser.credits || 0;
-
-  const reservedUntil = freshUser.reserved_until?.toDate?.() || freshUser.reserved_until;
-  if (reservedUntil && new Date(reservedUntil) > new Date()) {
-    return res.status(409).json({ error: 'Uma geração já está em andamento. Aguarde concluir.' });
-  }
-  if (currentCredits < creditCost) {
-    return res.status(402).json({ error: `Créditos insuficientes. Você tem ${currentCredits} crédito(s), necessário: ${creditCost}.` });
+  const dailyCount = freshUser.daily_reset_date === todayStr ? (freshUser.daily_count || 0) : 0;
+  if (dailyCount >= DAILY_LIMIT) {
+    return res.status(429).json({ error: `Limite de ${DAILY_LIMIT} gerações por dia atingido. Volte amanhã.` });
   }
 
-  // Atomic credit reservation
-  const reservedUntilTime = new Date(Date.now() + 5 * 60 * 1000);
+  // Increment daily count atomically
   try {
     await db.runTransaction(async (txn) => {
       const snap = await txn.get(userRef);
-      const data = snap.data();
-      if ((data.credits || 0) < creditCost) throw new Error('credits_insufficient');
+      const data = snap.data() || {};
+      const count = data.daily_reset_date === todayStr ? (data.daily_count || 0) : 0;
+      if (count >= DAILY_LIMIT) throw new Error('daily_limit');
       txn.update(userRef, {
-        credits: FieldValue.increment(-creditCost),
-        credits_reserved: FieldValue.increment(creditCost),
-        reserved_until: reservedUntilTime
+        daily_count: count + 1,
+        daily_reset_date: todayStr
       });
     });
   } catch (err) {
-    const msg = err.message === 'credits_insufficient' ? 'Créditos insuficientes.' : err.message;
-    return res.status(402).json({ error: msg });
+    if (err.message === 'daily_limit') return res.status(429).json({ error: `Limite de ${DAILY_LIMIT} gerações por dia atingido.` });
+    return res.status(500).json({ error: err.message });
   }
 
   await genRef.set({
@@ -288,8 +282,6 @@ export default async function handler(req, res) {
   let episodeId;
   await db.runTransaction(async (txn) => {
     txn.update(userRef, {
-      credits_reserved: FieldValue.increment(-creditCost),
-      reserved_until: null,
       daily_tokens_used: FieldValue.increment(inputTokens + outputTokens)
     });
 
@@ -299,19 +291,8 @@ export default async function handler(req, res) {
       input_tokens: inputTokens,
       output_tokens: outputTokens,
       cost_usd_estimated: costUsd,
-      credits_used: creditCost,
       quality_warnings: qualityErrors,
       result
-    });
-
-    const ledgerRef = db.collection('credits_ledger').doc();
-    txn.set(ledgerRef, {
-      uid,
-      delta: -creditCost,
-      balance_after: currentCredits - creditCost,
-      reason: 'generation',
-      ref_id: idempotency_key,
-      created_at: FieldValue.serverTimestamp()
     });
 
     if (project_id) {
@@ -370,13 +351,15 @@ export default async function handler(req, res) {
   }
 
   const freshSnap = await userRef.get();
-  const creditsRemaining = freshSnap.data()?.credits || 0;
+  const freshData = freshSnap.data() || {};
+  const generationsToday = freshData.daily_reset_date === todayStr ? (freshData.daily_count || 0) : 0;
 
   return res.status(200).json({
     ...result,
     generation_id: idempotency_key,
     episode_id: episodeId || null,
-    credits_remaining: creditsRemaining,
+    generations_today: generationsToday,
+    generations_remaining: Math.max(0, DAILY_LIMIT - generationsToday),
     quality_warnings: qualityErrors.length > 0 ? qualityErrors : undefined
   });
 }

@@ -34,12 +34,17 @@ export async function verifyAuth(req) {
 
   // If not found by uid, try email (for users created by email before first login)
   if (!userSnap.exists && email) {
-    const byEmail = await db.collection('users').where('email', '==', email).limit(1).get();
-    if (!byEmail.empty) {
-      const emailDoc = byEmail.docs[0];
-      // Link the Firebase uid to this record
-      await db.collection('users').doc(uid).set({ ...emailDoc.data(), uid }, { merge: false });
+    // init-admin stores doc with email as ID — try that before a where query
+    const byEmailId = await db.collection('users').doc(email).get();
+    if (byEmailId.exists) {
+      await db.collection('users').doc(uid).set({ ...byEmailId.data(), uid }, { merge: false });
       userSnap = await db.collection('users').doc(uid).get();
+    } else {
+      const byEmail = await db.collection('users').where('email', '==', email).limit(1).get();
+      if (!byEmail.empty) {
+        await db.collection('users').doc(uid).set({ ...byEmail.docs[0].data(), uid }, { merge: false });
+        userSnap = await db.collection('users').doc(uid).get();
+      }
     }
   }
 
