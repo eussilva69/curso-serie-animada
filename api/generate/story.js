@@ -244,7 +244,9 @@ export default async function handler(req, res) {
       text: {
         format: {
           type: 'json_schema',
-          json_schema: EPISODE_SCHEMA
+          name: EPISODE_SCHEMA.name,
+          strict: EPISODE_SCHEMA.strict,
+          schema: EPISODE_SCHEMA.schema
         }
       },
       max_output_tokens: config.max_tokens_per_generation || 6000
@@ -252,7 +254,13 @@ export default async function handler(req, res) {
 
     inputTokens = response.usage?.input_tokens || 0;
     outputTokens = response.usage?.output_tokens || 0;
-    result = JSON.parse(response.output_text);
+    const rawText =
+      response.output_text ||
+      response.output?.find?.((o) => o.type === 'message')?.content?.find?.((c) => c.type === 'output_text')?.text;
+    if (!rawText) {
+      throw new Error('Resposta vazia da OpenAI');
+    }
+    result = JSON.parse(rawText);
   } catch (aiErr) {
     await db.runTransaction(async (txn) => {
       txn.set(userRef, { daily_count: FieldValue.increment(-1) }, { merge: true });
