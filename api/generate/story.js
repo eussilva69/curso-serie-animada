@@ -267,7 +267,10 @@ export default async function handler(req, res) {
     });
     await genRef.update({ status: 'failed', error: aiErr.message });
     console.error('[Generate] OpenAI error:', aiErr);
-    return res.status(502).json({ error: 'Erro ao gerar conteúdo. Tente novamente.' });
+    return res.status(502).json({
+      error: 'Erro ao gerar conteúdo. Tente novamente.',
+      details: aiErr?.message || 'Erro desconhecido na OpenAI'
+    });
   }
 
   // Quality validation (programmatic — no extra API calls)
