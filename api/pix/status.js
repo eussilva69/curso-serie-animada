@@ -13,7 +13,7 @@ function getConfig() {
     smtp_port: 465,
     smtp_user: process.env.SMTP_USER || "glcodingweb@gmail.com",
     smtp_pass: process.env.SMTP_PASS || "pazgfxmesdsdknuk",
-    tutorial_url: process.env.TUTORIAL_URL || "https://youtu.be/xxJby0kUv08",
+    tutorial_url: process.env.TUTORIAL_URL || "https://youtu.be/RvLJ5ohxzZM",
     pdf_url: process.env.PDF_URL || "https://lucasvideos.vercel.app/Curso_Visual_Historias_Animadas_Parte_1.pdf"
   };
   try {

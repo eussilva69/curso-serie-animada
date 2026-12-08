@@ -8,7 +8,7 @@ function getConfig() {
     mercado_pago_public_key: process.env.MERCADO_PAGO_PUBLIC_KEY || "APP_USR-59d9f687-662c-4fc7-8c16-026ed86df6bc",
     product_title: "Faça sua série animada e ganhe com isso",
     product_price: 4.99,
-    tutorial_url: "https://youtu.be/xxJby0kUv08"
+    tutorial_url: "https://youtu.be/RvLJ5ohxzZM"
   };
   try {
     const configPath = path.join(process.cwd(), 'config.json');
@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     token_preview: preview,
     product_price: config.product_price || 4.99,
     product_title: config.product_title || "Série Animada do Zero",
-    tutorial_url: config.tutorial_url || "https://youtu.be/xxJby0kUv08",
+    tutorial_url: config.tutorial_url || "https://youtu.be/RvLJ5ohxzZM",
     upsell_enabled: upsellEnabled
   });
 }

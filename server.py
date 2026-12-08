@@ -28,7 +28,7 @@ def load_config():
         "smtp_port": 465,
         "smtp_user": "glcodingweb@gmail.com",
         "smtp_pass": "pazgfxmesdsdknuk",
-        "tutorial_url": "https://youtu.be/xxJby0kUv08"
+        "tutorial_url": "https://youtu.be/RvLJ5ohxzZM"
     }
     if os.path.exists(CONFIG_FILE):
         try:
@@ -72,7 +72,7 @@ def send_tutorial_email(buyer_email, buyer_name, tutorial_url, pdf_url=None):
     smtp_pass = config.get("smtp_pass", "pazgfxmesdsdknuk")
     title = config.get("product_title", "Faça sua série animada e ganhe com isso")
     final_pdf_url = pdf_url or config.get("pdf_url", "https://lucasvideos.vercel.app/Curso_Visual_Historias_Animadas_Parte_1.pdf")
-    final_tutorial_url = tutorial_url or config.get("tutorial_url", "https://youtu.be/xxJby0kUv08")
+    final_tutorial_url = tutorial_url or config.get("tutorial_url", "https://youtu.be/RvLJ5ohxzZM")
 
     if not smtp_user or not smtp_pass or not buyer_email:
         print("[EMAIL] Falha: credenciais SMTP ou e-mail do comprador ausente.")
