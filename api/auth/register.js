@@ -11,20 +11,37 @@ export default async function handler(req, res) {
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   const { token, email, password, name } = body || {};
 
-  if (!token || !email || !password) return res.status(400).json({ error: 'token, email e senha obrigatórios' });
+  if (!email || !password) return res.status(400).json({ error: 'email e senha obrigatórios' });
   if (password.length < 6) return res.status(400).json({ error: 'Senha deve ter pelo menos 6 caracteres' });
 
   const { db, auth } = getFirebaseAdmin();
 
-  // Validate activation token
-  const tokenRef = db.collection('activation_tokens').doc(token);
-  const tokenSnap = await tokenRef.get();
-  if (!tokenSnap.exists) return res.status(404).json({ error: 'Token inválido' });
-  const tokenData = tokenSnap.data();
-  if (tokenData.used) return res.status(410).json({ error: 'Token já utilizado' });
-  if (new Date(tokenData.expires_at) < new Date()) return res.status(410).json({ error: 'Token expirado' });
-  if (tokenData.email.toLowerCase() !== email.toLowerCase()) {
-    return res.status(403).json({ error: 'E-mail não corresponde ao da compra' });
+  let tokenData = null;
+  let tokenRef = null;
+
+  if (token) {
+    // Validate activation token (email link flow)
+    tokenRef = db.collection('activation_tokens').doc(token);
+    const tokenSnap = await tokenRef.get();
+    if (!tokenSnap.exists) return res.status(404).json({ error: 'Token inválido' });
+    tokenData = tokenSnap.data();
+    if (tokenData.used) return res.status(410).json({ error: 'Token já utilizado' });
+    if (new Date(tokenData.expires_at) < new Date()) return res.status(410).json({ error: 'Token expirado' });
+    if (tokenData.email.toLowerCase() !== email.toLowerCase()) {
+      return res.status(403).json({ error: 'E-mail não corresponde ao da compra' });
+    }
+  } else {
+    // No token: check if email has an approved upsell payment
+    const normalizedEmail = email.toLowerCase();
+    const paymentSnap = await db.collection('payments')
+      .where('buyer_email', '==', normalizedEmail)
+      .where('type', '==', 'upsell')
+      .where('status', '==', 'approved')
+      .limit(1).get();
+    if (paymentSnap.empty) {
+      return res.status(403).json({ error: 'Nenhuma compra encontrada para este e-mail. Use o link recebido por e-mail após a compra.' });
+    }
+    tokenData = { payment_id: paymentSnap.docs[0].id };
   }
 
   const config = await getAdminConfig(db);

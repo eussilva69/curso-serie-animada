@@ -70,11 +70,7 @@ const params = new URLSearchParams(location.search);
 const token = params.get('token');
 const prefillEmail = params.get('email');
 
-if (!token) {
-  document.getElementById('err').textContent = 'Link de ativação inválido. Use o link recebido no e-mail após a compra.';
-  document.getElementById('err').style.display = 'block';
-  document.getElementById('btn').disabled = true;
-}
+// token optional — backend validates via purchase record if absent
 
 if (prefillEmail) document.getElementById('email').value = prefillEmail;
 

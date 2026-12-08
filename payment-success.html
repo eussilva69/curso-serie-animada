@@ -41,11 +41,12 @@ p{color:#aaa;font-size:15px;line-height:1.6;margin-bottom:24px}
   }
 
   var btn = document.getElementById('btnCreate');
-  if (token) {
-    btn.href = '/register.html?token=' + encodeURIComponent(token) + (email ? '&email=' + encodeURIComponent(email) : '');
-  } else {
-    btn.href = '/register.html';
-  }
+  var registerUrl = '/register.html';
+  var qs = [];
+  if (token) qs.push('token=' + encodeURIComponent(token));
+  if (email) qs.push('email=' + encodeURIComponent(email));
+  if (qs.length) registerUrl += '?' + qs.join('&');
+  btn.href = registerUrl;
 })();
 </script>
 </body>

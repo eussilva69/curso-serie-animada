@@ -33,7 +33,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Pagamento do curso não aprovado' });
   }
 
-  const buyerEmail = courseData.buyer_email;
+  const buyerEmail = (courseData.buyer_email || '').toLowerCase();
   const buyerName = courseData.buyer_name || 'Aluno(a)';
   const price = Number(config.upsell_price || 19.90);
 
