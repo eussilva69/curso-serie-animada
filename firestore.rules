@@ -50,6 +50,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Activation keys: backend only
+    match /activation_keys/{key} {
+      allow read: if false;
+      allow write: if false;
+    }
+
     // Admin config: backend only
     match /admin_config/{id} {
       allow read: if false;

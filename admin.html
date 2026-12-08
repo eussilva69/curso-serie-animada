@@ -188,6 +188,28 @@ input[type=text],input[type=number],input[type=email],select,textarea{padding:9p
       <div id="grantMsg" class="msg"></div>
     </div>
 
+    <!-- Activation Keys -->
+    <div class="card">
+      <h2>🔑 Keys de Acesso</h2>
+      <p style="color:var(--muted);font-size:13px">Gere keys de uso único para criação de conta no Gerador de Histórias IA.</p>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Quantidade</label>
+          <input type="number" id="genKeysCount" min="1" max="50" value="5">
+        </div>
+        <div class="form-group">
+          <label>Observação (opcional)</label>
+          <input type="text" id="genKeysNote" placeholder="Ex: lote manual, cliente vip...">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="generateKeys()" style="align-self:flex-start">🔑 Gerar Keys</button>
+        <button class="btn btn-teal" onclick="loadKeys()" style="align-self:flex-start">🔄 Atualizar Lista</button>
+      </div>
+      <div id="keysMsg" class="msg"></div>
+      <div id="keysList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto"></div>
+    </div>
+
   </div>
 </div>
 
@@ -227,6 +249,7 @@ auth.onAuthStateChanged(function(user) {
     loadMetrics();
     loadConfig();
     loadPrompts();
+    loadKeys();
     return r.json();
   }).then(function(d) {
     if (d) populateMetrics(d);
@@ -367,6 +390,41 @@ function grantCredits() {
       el.textContent = res.data.error || 'Erro ao conceder.';
     }
     setTimeout(function() { el.className = 'msg'; el.textContent = ''; }, 5000);
+  });
+}
+
+function loadKeys() {
+  api('/api/admin/keys').then(function(res) {
+    if (res.status !== 200) return;
+    var list = document.getElementById('keysList');
+    var keys = res.data.keys || [];
+    if (!keys.length) {
+      list.innerHTML = '<div style="color:var(--muted);font-size:13px">Nenhuma key gerada ainda.</div>';
+      return;
+    }
+    list.innerHTML = keys.map(function(k) {
+      var status = k.used ? '🔴 Usada (' + (k.used_by_email || '-') + ')' : '🟢 Disponível';
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff">' +
+        '<div><code style="font-weight:800;font-size:14px">' + k.key + '</code><div style="font-size:11px;color:var(--muted)">' + status + ' · ' + (k.source || 'manual') + '</div></div>' +
+        '<button class="btn btn-teal" style="padding:5px 10px;font-size:12px" onclick="navigator.clipboard.writeText(\'' + k.key + '\')">Copiar</button>' +
+      '</div>';
+    }).join('');
+  });
+}
+
+function generateKeys() {
+  var count = parseInt(document.getElementById('genKeysCount').value) || 5;
+  var note = document.getElementById('genKeysNote').value.trim();
+  api('/api/admin/keys', { method: 'POST', body: JSON.stringify({ count: count, note: note }) }).then(function(res) {
+    var el = document.getElementById('keysMsg');
+    if (res.status === 201 && res.data.keys) {
+      el.className = 'msg ok';
+      el.textContent = '✅ Keys geradas: ' + res.data.keys.join(', ');
+      loadKeys();
+    } else {
+      el.className = 'msg err';
+      el.textContent = res.data.error || 'Erro ao gerar keys.';
+    }
   });
 }
 </script>

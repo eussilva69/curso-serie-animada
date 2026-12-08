@@ -15,6 +15,11 @@ h1{font-size:24px;font-weight:700;margin-bottom:8px;color:#fff}
 p{color:#aaa;font-size:15px;line-height:1.6;margin-bottom:24px}
 .btn{display:inline-block;padding:14px 28px;background:#ff6b35;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:16px;border:none;cursor:pointer;width:100%;transition:opacity .2s}
 .btn:hover{opacity:.88}
+.key-box{background:#111;border:2px dashed #ff6b35;border-radius:12px;padding:16px;margin-bottom:20px}
+.key-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:6px;font-weight:600}
+.key-code{font-family:monospace;font-size:20px;font-weight:700;color:#fff;letter-spacing:1.5px;margin-bottom:10px;word-break:break-all}
+.copy-btn{background:#252525;color:#fff;border:1px solid #3a3a3a;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.copy-btn:hover{background:#333}
 .email-info{background:#111;border:1px solid #222;border-radius:8px;padding:12px 16px;font-size:13px;color:#888;margin-bottom:24px}
 .email-info strong{color:#ccc}
 </style>
@@ -23,17 +28,37 @@ p{color:#aaa;font-size:15px;line-height:1.6;margin-bottom:24px}
 <div class="card">
   <div class="icon">🎉</div>
   <h1>Pagamento aprovado!</h1>
-  <p>Agora crie sua conta para acessar o <strong style="color:#ff6b35">Gerador de Histórias IA</strong> e encontrar todos os seus projetos salvos em qualquer dispositivo.</p>
-  <div class="email-info" id="emailInfo" style="display:none">
-    Um link de criação de conta foi enviado para <strong id="emailDisplay"></strong>
+  <p>Use sua <strong style="color:#ff6b35">Key de Acesso</strong> abaixo junto com seu e-mail e senha na página de cadastro para ativar sua conta no <b>Gerador de Histórias IA</b>.</p>
+
+  <div class="key-box" id="keyBox" style="display:none">
+    <div class="key-label">Sua Key de Acesso (uso único)</div>
+    <div class="key-code" id="keyDisplay"></div>
+    <button type="button" class="copy-btn" id="copyKeyBtn">📋 Copiar Key</button>
   </div>
-  <a href="#" class="btn" id="btnCreate">Criar minha conta →</a>
+
+  <div class="email-info" id="emailInfo" style="display:none">
+    Sua key também foi enviada para <strong id="emailDisplay"></strong>
+  </div>
+
+  <a href="/register.html" class="btn" id="btnCreate">Criar minha conta com a Key →</a>
 </div>
 <script>
 (function() {
   var params = new URLSearchParams(location.search);
-  var token = params.get('token');
-  var email = params.get('email');
+  var key = (params.get('key') || '').trim().toUpperCase();
+  var email = (params.get('email') || '').trim();
+
+  if (key) {
+    document.getElementById('keyDisplay').textContent = key;
+    document.getElementById('keyBox').style.display = 'block';
+    document.getElementById('copyKeyBtn').addEventListener('click', function() {
+      var btn = this;
+      navigator.clipboard.writeText(key).then(function() {
+        btn.textContent = '✅ Key Copiada!';
+        setTimeout(function() { btn.textContent = '📋 Copiar Key'; }, 2000);
+      }).catch(function() {});
+    });
+  }
 
   if (email) {
     document.getElementById('emailDisplay').textContent = email;
@@ -43,7 +68,7 @@ p{color:#aaa;font-size:15px;line-height:1.6;margin-bottom:24px}
   var btn = document.getElementById('btnCreate');
   var registerUrl = '/register.html';
   var qs = [];
-  if (token) qs.push('token=' + encodeURIComponent(token));
+  if (key) qs.push('key=' + encodeURIComponent(key));
   if (email) qs.push('email=' + encodeURIComponent(email));
   if (qs.length) registerUrl += '?' + qs.join('&');
   btn.href = registerUrl;

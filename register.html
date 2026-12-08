@@ -17,6 +17,7 @@ label{display:block;font-size:13px;font-weight:500;color:#ccc;margin-bottom:6px}
 .pw-wrap{position:relative}
 input{width:100%;padding:12px 14px;background:#111;border:1px solid #333;border-radius:8px;color:#f5f5f5;font-size:15px;outline:none;transition:border .2s}
 input:focus{border-color:#ff6b35}
+.key-input{font-family:monospace;letter-spacing:1.2px;text-transform:uppercase;border-color:#444}
 .pw-toggle{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#666;cursor:pointer;font-size:13px;padding:4px}
 .btn{width:100%;padding:14px;background:#ff6b35;color:#fff;border:none;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px;transition:opacity .2s}
 .btn:hover{opacity:.88}
@@ -29,32 +30,36 @@ input:focus{border-color:#ff6b35}
 <body>
 <div class="card">
   <h1>Criar minha conta</h1>
-  <p class="sub">Vinculada à sua compra do Gerador de Histórias IA</p>
+  <p class="sub">Informe sua Key de Acesso, e-mail e senha para ativar o Gerador de Histórias IA</p>
   <div class="error" id="err"></div>
   <form id="form">
+    <div class="field">
+      <label>Key de Acesso *</label>
+      <input type="text" id="key" class="key-input" placeholder="ANIM-XXXX-XXXX-XXXX" autocomplete="off" required>
+    </div>
     <div class="field">
       <label>Nome completo</label>
       <input type="text" id="name" placeholder="Seu nome" autocomplete="name">
     </div>
     <div class="field">
-      <label>E-mail</label>
-      <input type="email" id="email" placeholder="seu@email.com" autocomplete="email">
+      <label>E-mail *</label>
+      <input type="email" id="email" placeholder="seu@email.com" autocomplete="email" required>
     </div>
     <div class="field">
-      <label>Senha</label>
+      <label>Senha *</label>
       <div class="pw-wrap">
-        <input type="password" id="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+        <input type="password" id="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" required>
         <button type="button" class="pw-toggle" data-target="password">Mostrar</button>
       </div>
     </div>
     <div class="field">
-      <label>Confirmar senha</label>
+      <label>Confirmar senha *</label>
       <div class="pw-wrap">
-        <input type="password" id="confirm" placeholder="Repita a senha" autocomplete="new-password">
+        <input type="password" id="confirm" placeholder="Repita a senha" autocomplete="new-password" required>
         <button type="button" class="pw-toggle" data-target="confirm">Mostrar</button>
       </div>
     </div>
-    <button type="submit" class="btn" id="btn">Criar minha conta</button>
+    <button type="submit" class="btn" id="btn">Ativar Key e Criar Conta</button>
   </form>
   <div class="link-row">Já tenho uma conta. <a href="/login.html">Entrar</a></div>
 </div>
@@ -67,19 +72,32 @@ const app = initializeApp({ apiKey: 'AIzaSyDsktFDa7_zrG10KkY02PzoG8sRzQhQuyU', a
 const auth = getAuth(app);
 
 const params = new URLSearchParams(location.search);
-const token = params.get('token');
-const prefillEmail = params.get('email');
+const prefillKey = (params.get('key') || params.get('token') || '').trim().toUpperCase();
+const prefillEmail = (params.get('email') || '').trim();
 
-// token optional — backend validates via purchase record if absent
-
+const keyEl = document.getElementById('key');
+if (prefillKey) keyEl.value = prefillKey;
 if (prefillEmail) document.getElementById('email').value = prefillEmail;
 
-// Pre-fill from token
-if (token) {
-  fetch('/api/auth/validate-token?token=' + encodeURIComponent(token))
-    .then(r => r.json()).then(d => {
-      if (d.email) document.getElementById('email').value = d.email;
-      if (d.name) document.getElementById('name').value = d.name;
+keyEl.addEventListener('input', () => {
+  const start = keyEl.selectionStart;
+  keyEl.value = keyEl.value.toUpperCase();
+  keyEl.setSelectionRange(start, start);
+});
+
+// Pre-validate key if passed in URL
+if (prefillKey) {
+  fetch('/api/auth/validate-token?key=' + encodeURIComponent(prefillKey))
+    .then(async r => ({ ok: r.ok, d: await r.json() }))
+    .then(({ ok, d }) => {
+      if (!ok) {
+        const err = document.getElementById('err');
+        err.textContent = d.error || 'Key inválida ou já utilizada.';
+        err.style.display = 'block';
+        return;
+      }
+      if (d.email && !document.getElementById('email').value) document.getElementById('email').value = d.email;
+      if (d.name && !document.getElementById('name').value) document.getElementById('name').value = d.name;
     }).catch(() => {});
 }
 
@@ -99,35 +117,36 @@ document.getElementById('form').addEventListener('submit', async e => {
   err.style.display = 'none';
   const btn = document.getElementById('btn');
 
+  const key = document.getElementById('key').value.trim().toUpperCase();
   const name = document.getElementById('name').value.trim();
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
   const confirm = document.getElementById('confirm').value;
 
-  if (!email || !password) { err.textContent = 'Preencha todos os campos.'; err.style.display = 'block'; return; }
+  if (!key) { err.textContent = 'Informe sua Key de Acesso para criar a conta.'; err.style.display = 'block'; return; }
+  if (!email || !password) { err.textContent = 'Preencha seu e-mail e senha.'; err.style.display = 'block'; return; }
   if (password !== confirm) { err.textContent = 'As senhas não coincidem.'; err.style.display = 'block'; return; }
   if (password.length < 6) { err.textContent = 'Senha deve ter pelo menos 6 caracteres.'; err.style.display = 'block'; return; }
 
   btn.disabled = true;
-  btn.textContent = 'Criando conta...';
+  btn.textContent = 'Ativando key...';
 
   try {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, email, password, name })
+      body: JSON.stringify({ key, email, password, name })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Erro ao criar conta.');
 
-    // Sign in with custom token
     await signInWithCustomToken(auth, data.custom_token);
     window.location.href = '/generator.html';
   } catch (e) {
     err.textContent = e.message;
     err.style.display = 'block';
     btn.disabled = false;
-    btn.textContent = 'Criar minha conta';
+    btn.textContent = 'Ativar Key e Criar Conta';
   }
 });
 </script>

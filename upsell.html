@@ -238,7 +238,7 @@ section { padding: 28px 0; }
             badge.textContent = '✅ Pagamento confirmado!';
             setTimeout(function() {
               document.getElementById('pixModal').classList.remove('open');
-              showAccessSent();
+              showAccessSent(data.activation_key || '', data.email || buyerEmail);
             }, 1500);
           } else if (data.status === 'rejected' || data.status === 'cancelled') {
             clearInterval(pollInterval);
@@ -251,9 +251,11 @@ section { padding: 28px 0; }
     }, 5000);
   }
 
-  function showAccessSent() {
-    // Redirect to payment-success; email is passed so the page can show it
-    window.location.href = '/payment-success.html' + (buyerEmail ? '?email=' + encodeURIComponent(buyerEmail) : '');
+  function showAccessSent(key, email) {
+    var qs = [];
+    if (key) qs.push('key=' + encodeURIComponent(key));
+    if (email) qs.push('email=' + encodeURIComponent(email));
+    window.location.href = '/payment-success.html' + (qs.length ? '?' + qs.join('&') : '');
   }
 
   function resetBtn() {
