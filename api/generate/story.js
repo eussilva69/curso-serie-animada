@@ -90,16 +90,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  let user;
-  try {
-    user = await verifyAuth(req);
-  } catch (err) {
-    return handleAuthError(res, err);
-  }
-
-  if (!user.hasGenerator) {
-    return res.status(403).json({ error: 'Sem acesso ao gerador. Adquira o Gerador de Histórias IA.' });
-  }
+  const user = { uid: req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'anonymous', email: '', hasGenerator: true, isAdmin: false };
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }

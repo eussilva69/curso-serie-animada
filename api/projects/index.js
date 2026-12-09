@@ -1,22 +1,20 @@
 import { getFirebaseAdmin, FieldValue } from '../lib/firebase-admin.js';
-import { verifyAuth, handleAuthError } from '../lib/auth-middleware.js';
+
+function getUid(req) { return req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'anonymous'; }
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
-
-  let user;
-  try { user = await verifyAuth(req); } catch (err) { return handleAuthError(res, err); }
-  if (!user.hasGenerator) return res.status(403).json({ error: 'Sem acesso ao gerador' });
+  const uid = getUid(req);
 
   const { db } = getFirebaseAdmin();
 
   if (req.method === 'GET') {
     try {
       const snap = await db.collection('projects')
-        .where('uid', '==', user.uid)
+        .where('uid', '==', uid)
         .orderBy('updated_at', 'desc')
         .limit(50)
         .get();
@@ -37,7 +35,7 @@ export default async function handler(req, res) {
 
     try {
       const docRef = await db.collection('projects').add({
-        uid: user.uid,
+        uid,
         title: title.trim(),
         style: style || 'emocionante',
         characters: characters || [],

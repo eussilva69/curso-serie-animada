@@ -319,38 +319,14 @@ var currentIdToken = null;
 var activeProject = null;
 var lastResult = null;
 
-// ---- Auth (activation key) ----
-(function initAuth() {
-  var params = new URLSearchParams(location.search);
-  var keyFromUrl = params.get('access');
-  if (keyFromUrl) {
-    try { localStorage.setItem('accessKey', keyFromUrl); } catch(e) {}
-    // Clean URL without reloading
-    history.replaceState(null, '', location.pathname);
-  }
-  var key = keyFromUrl || (function() { try { return localStorage.getItem('accessKey'); } catch(e) { return null; } })();
-  if (!key) {
-    showAuthError('Use o link recebido no e-mail após a compra para acessar o Gerador.');
-    return;
-  }
-  currentIdToken = key;
-  document.getElementById('authOverlay').style.display = 'none';
-  document.getElementById('app').style.display = 'flex';
-  loadProjects();
-  loadCredits();
-})();
+// ---- Public access ----
+currentIdToken = 'public';
+document.getElementById('authOverlay').style.display = 'none';
+document.getElementById('app').style.display = 'flex';
+loadProjects();
+loadCredits();
 
-function showAuthError(msg) {
-  document.getElementById('authMsg').textContent = '';
-  var el = document.getElementById('authError');
-  el.textContent = msg;
-  el.style.display = 'block';
-}
-
-function signOut() {
-  try { localStorage.removeItem('accessKey'); } catch(e) {}
-  window.location.href = '/access.html';
-}
+function signOut() { window.location.reload(); }
 
 // ---- API helper ----
 function api(path, opts) {

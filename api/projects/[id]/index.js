@@ -1,5 +1,4 @@
 import { getFirebaseAdmin, FieldValue } from '../../lib/firebase-admin.js';
-import { verifyAuth, handleAuthError } from '../../lib/auth-middleware.js';
 
 const ALLOWED_UPDATE_FIELDS = ['title', 'style', 'characters', 'world'];
 
@@ -9,9 +8,6 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  let user;
-  try { user = await verifyAuth(req); } catch (err) { return handleAuthError(res, err); }
-
   const projectId = req.query.id;
   if (!projectId) return res.status(400).json({ error: 'id obrigatório' });
 
@@ -20,7 +16,7 @@ export default async function handler(req, res) {
 
   const snap = await docRef.get();
   if (!snap.exists) return res.status(404).json({ error: 'Projeto não encontrado' });
-  if (snap.data().uid !== user.uid) return res.status(403).json({ error: 'Acesso negado' });
+  // public: no ownership check
 
   if (req.method === 'GET') {
     return res.status(200).json({ id: snap.id, ...snap.data() });
@@ -46,7 +42,7 @@ export default async function handler(req, res) {
     // Delete all episodes first (batch)
     const episodesSnap = await db.collection('episodes')
       .where('project_id', '==', projectId)
-      .where('uid', '==', user.uid)
+      .where('project_id', '==', projectId)
       .get();
 
     const batch = db.batch();
