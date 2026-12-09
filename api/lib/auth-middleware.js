@@ -11,30 +11,44 @@ const JWKS = createRemoteJWKSet(new URL(JWKS_URL));
 
 export async function verifyAuth(req) {
   const header = req.headers['authorization'] || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) throw { status: 401, message: 'Token não fornecido' };
+  const raw = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!raw) throw { status: 401, message: 'Token não fornecido' };
 
+  const { db } = getFirebaseAdmin();
+
+  // Activation key path (ANIM-XXXX-XXXX-XXXX)
+  if (/^ANIM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(raw)) {
+    const keySnap = await db.collection('activation_keys').doc(raw).get();
+    if (!keySnap.exists) throw { status: 401, message: 'Key inválida' };
+    const kd = keySnap.data();
+    const uid = kd.buyer_email || raw;
+    const userData = (await db.collection('users').doc(uid).get()).data() || {};
+    return {
+      uid,
+      email: kd.buyer_email || '',
+      hasGenerator: true,
+      isAdmin: userData.is_admin === true,
+      credits: 0, creditsReserved: 0, reservedUntil: null
+    };
+  }
+
+  // Firebase JWT path
   let payload;
   try {
-    const result = await jwtVerify(token, JWKS, {
+    const result = await jwtVerify(raw, JWKS, {
       issuer: `https://securetoken.google.com/${PROJECT_ID}`,
       audience: PROJECT_ID
     });
     payload = result.payload;
-  } catch (err) {
+  } catch {
     throw { status: 401, message: 'Token inválido ou expirado' };
   }
 
   const uid = payload.sub;
   const email = payload.email || payload.user_id || uid;
 
-  const { db } = getFirebaseAdmin();
-  // Look up user by uid first, then by email
   let userSnap = await db.collection('users').doc(uid).get();
-
-  // If not found by uid, try email (for users created by email before first login)
   if (!userSnap.exists && email) {
-    // init-admin stores doc with email as ID — try that before a where query
     const byEmailId = await db.collection('users').doc(email).get();
     if (byEmailId.exists) {
       await db.collection('users').doc(uid).set({ ...byEmailId.data(), uid }, { merge: false });
@@ -49,11 +63,10 @@ export async function verifyAuth(req) {
   }
 
   const userData = userSnap.exists ? userSnap.data() : {};
-
   return {
     uid,
     email: userData.email || email,
-    hasGenerator: true, // any authenticated Firebase user has access
+    hasGenerator: true,
     isAdmin: userData.is_admin === true,
     credits: userData.credits || 0,
     creditsReserved: userData.credits_reserved || 0,

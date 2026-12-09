@@ -314,64 +314,42 @@ textarea:focus,select:focus,input:focus{outline:none;border-color:var(--cta)}
   </div>
 </div>
 
-<!-- Firebase SDK (compat via CDN) -->
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script>
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDsktFDa7_zrG10KkY02PzoG8sRzQhQuyU",
-  authDomain: "personal-859c7.firebaseapp.com",
-  projectId: "personal-859c7",
-  storageBucket: "personal-859c7.firebasestorage.app",
-  messagingSenderId: "551106777712",
-  appId: "1:551106777712:web:b712a0cb8eb937378e5ab5"
-};
-firebase.initializeApp(FIREBASE_CONFIG);
-const auth = firebase.auth();
-auth.useDeviceLanguage();
-
-var currentUser = null;
 var currentIdToken = null;
 var activeProject = null;
 var lastResult = null;
 
-// ---- Auth ----
+// ---- Auth (activation key) ----
 (function initAuth() {
-  auth.onAuthStateChanged(function(user) {
-    if (user) {
-      onSignedIn(user);
-    } else {
-      window.location.href = '/login.html';
-    }
-  });
+  var params = new URLSearchParams(location.search);
+  var keyFromUrl = params.get('access');
+  if (keyFromUrl) {
+    try { localStorage.setItem('accessKey', keyFromUrl); } catch(e) {}
+    // Clean URL without reloading
+    history.replaceState(null, '', location.pathname);
+  }
+  var key = keyFromUrl || (function() { try { return localStorage.getItem('accessKey'); } catch(e) { return null; } })();
+  if (!key) {
+    showAuthError('Use o link recebido no e-mail após a compra para acessar o Gerador.');
+    return;
+  }
+  currentIdToken = key;
+  document.getElementById('authOverlay').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  loadProjects();
+  loadCredits();
 })();
 
-function onSignedIn(user) {
-  currentUser = user;
-  user.getIdToken().then(function(token) {
-    currentIdToken = token;
-    // Auto-refresh token every 50 min
-    setInterval(function() {
-      user.getIdToken(true).then(function(t) { currentIdToken = t; }).catch(function() {});
-    }, 50 * 60 * 1000);
-    document.getElementById('authOverlay').style.display = 'none';
-    document.getElementById('app').style.display = 'flex';
-    loadProjects();
-    loadCredits();
-  }).catch(function() {
-    showAuthError('Erro ao verificar credenciais. Tente novamente.');
-  });
-}
-
 function showAuthError(msg) {
+  document.getElementById('authMsg').textContent = '';
   var el = document.getElementById('authError');
   el.textContent = msg;
   el.style.display = 'block';
-  document.getElementById('authMsg').textContent = '';
 }
 
 function signOut() {
-  auth.signOut().then(function() { window.location.href = '/access.html'; });
+  try { localStorage.removeItem('accessKey'); } catch(e) {}
+  window.location.href = '/access.html';
 }
 
 // ---- API helper ----

@@ -107,7 +107,7 @@ export async function sendActivationKeyEmail(email, name, key) {
     return false;
   }
 
-  const link = `${SITE_URL}/register.html?key=${encodeURIComponent(key)}&email=${encodeURIComponent(email)}`;
+  const link = `${SITE_URL}/generator.html?access=${encodeURIComponent(key)}`;
   const displayName = name || 'Aluno(a)';
 
   const transporter = nodemailer.createTransport({
@@ -132,8 +132,8 @@ export async function sendActivationKeyEmail(email, name, key) {
         <div style="font-family:monospace;font-size:22px;font-weight:bold;color:#111;letter-spacing:1.5px">${key}</div>
       </div>
       <p style="color:#555;margin:0 0 20px;font-size:14px">Acesse a página de cadastro, preencha essa Key, seu e-mail e crie sua senha:</p>
-      <a href="${link}" style="display:inline-block;padding:14px 28px;background:#ff6b35;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:16px">Criar minha conta com a Key →</a>
-      <p style="color:#999;font-size:12px;margin:24px 0 0">Key de uso único. Se não reconhece esta compra, ignore este e-mail.</p>
+      <a href="${link}" style="display:inline-block;padding:14px 28px;background:#ff6b35;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:16px">Acessar o Gerador →</a>
+      <p style="color:#999;font-size:12px;margin:24px 0 0">Guarde esse link — ele é o seu acesso permanente. Se não reconhece esta compra, ignore este e-mail.</p>
     </div>`
   });
 

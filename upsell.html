@@ -251,11 +251,12 @@ section { padding: 28px 0; }
     }, 5000);
   }
 
-  function showAccessSent(key, email) {
-    var qs = [];
-    if (key) qs.push('key=' + encodeURIComponent(key));
-    if (email) qs.push('email=' + encodeURIComponent(email));
-    window.location.href = '/payment-success.html' + (qs.length ? '?' + qs.join('&') : '');
+  function showAccessSent(key) {
+    if (key) {
+      window.location.href = '/generator.html?access=' + encodeURIComponent(key);
+    } else {
+      window.location.href = '/payment-success.html' + (buyerEmail ? '?email=' + encodeURIComponent(buyerEmail) : '');
+    }
   }
 
   function resetBtn() {
