@@ -4,5 +4,9 @@
     "api/generate/story.js": {
       "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/gerarvideosia", "destination": "/generator.html" },
+    { "source": "/gerarvideosia/:path*", "destination": "/generator.html" }
+  ]
 }

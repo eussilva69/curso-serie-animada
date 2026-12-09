@@ -34,21 +34,13 @@ p{margin:0;font-size:15px;color:var(--muted);line-height:1.5}
   var pid = new URLSearchParams(window.location.search).get('pid') || '';
   if (!pid) { document.getElementById('loadingBox').textContent = 'Links enviados para o seu e-mail!'; showDefaultLinks(); return; }
 
-  fetch('/api/pix/status?id=' + encodeURIComponent(pid))
-    .then(function(r) { return r.json(); })
-    .then(function(d) {
-      document.getElementById('loadingBox').style.display = 'none';
-      if (d.status === 'approved' && d.tutorial_url) {
-        var box = document.getElementById('linksBox');
-        box.style.display = 'flex';
-        box.innerHTML =
-          '<a href="' + d.tutorial_url + '" target="_blank" class="btn btn-primary">🎬 Acessar Vídeo Aula</a>' +
-          '<a href="' + d.pdf_url + '" target="_blank" class="btn btn-teal">📥 Baixar E-book PDF</a>';
-      } else {
-        showDefaultLinks();
-      }
-    })
-    .catch(function() { document.getElementById('loadingBox').textContent = ''; showDefaultLinks(); });
+  var base = '/api/pix/access?id=' + encodeURIComponent(pid);
+  document.getElementById('loadingBox').style.display = 'none';
+  var box = document.getElementById('linksBox');
+  box.style.display = 'flex';
+  box.innerHTML =
+    '<a href="' + base + '&type=tutorial" target="_blank" class="btn btn-primary">🎬 Acessar Vídeo Aula</a>' +
+    '<a href="' + base + '&type=pdf" target="_blank" class="btn btn-teal">📥 Baixar E-book PDF</a>';
 
   function showDefaultLinks() {
     var box = document.getElementById('linksBox');
