@@ -798,8 +798,8 @@ footer { text-align: center; font-size: 13px; color: var(--muted); padding: 24px
           stepPix.style.display = "none";
           stepSuccess.style.display = "flex";
 
-          var tutorialUrl = res.tutorial_url || "https://youtu.be/RvLJ5ohxzZM";
-          var pdfUrl = res.pdf_url || "/Curso_Visual_Historias_Animadas_Parte_1.pdf";
+          var tutorialUrl = res.tutorial_url || '';
+          var pdfUrl = res.pdf_url || '';
           var directBtn = document.getElementById("accessTutorialDirectBtn");
           if (directBtn) directBtn.href = tutorialUrl;
           var pdfBtn = document.getElementById("accessPdfDirectBtn");

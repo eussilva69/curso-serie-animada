@@ -173,16 +173,17 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(200).json({
+    const payload = {
       id: data.id,
       status: status,
       status_detail: data.status_detail,
-      tutorial_url: config.tutorial_url,
-      pdf_url: config.pdf_url,
-      email_sent: emailSent,
-      email_result: emailResult,
-      email_error: emailError
-    });
+      email_sent: emailSent
+    };
+    if (status === 'approved') {
+      payload.tutorial_url = config.tutorial_url;
+      payload.pdf_url = config.pdf_url;
+    }
+    return res.status(200).json(payload);
   } catch (err) {
     return res.status(200).json({ id: paymentId, status: 'pending', error: err.message });
   }

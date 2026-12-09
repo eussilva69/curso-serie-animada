@@ -38,13 +38,15 @@ p{margin:0;font-size:15px;color:var(--muted);line-height:1.5}
     .then(function(r) { return r.json(); })
     .then(function(d) {
       document.getElementById('loadingBox').style.display = 'none';
-      var box = document.getElementById('linksBox');
-      box.style.display = 'flex';
-      var tutUrl = d.tutorial_url || 'https://youtu.be/RvLJ5ohxzZM';
-      var pdfUrl = d.pdf_url || '/Curso_Visual_Historias_Animadas_Parte_1.pdf';
-      box.innerHTML =
-        '<a href="' + tutUrl + '" target="_blank" class="btn btn-primary">🎬 Acessar Vídeo Aula</a>' +
-        '<a href="' + pdfUrl + '" target="_blank" class="btn btn-teal">📥 Baixar E-book PDF</a>';
+      if (d.status === 'approved' && d.tutorial_url) {
+        var box = document.getElementById('linksBox');
+        box.style.display = 'flex';
+        box.innerHTML =
+          '<a href="' + d.tutorial_url + '" target="_blank" class="btn btn-primary">🎬 Acessar Vídeo Aula</a>' +
+          '<a href="' + d.pdf_url + '" target="_blank" class="btn btn-teal">📥 Baixar E-book PDF</a>';
+      } else {
+        showDefaultLinks();
+      }
     })
     .catch(function() { document.getElementById('loadingBox').textContent = ''; showDefaultLinks(); });
 
