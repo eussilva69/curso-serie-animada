@@ -1,16 +1,28 @@
-import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
-let _openai = null;
+let _genAI = null;
 export function getOpenAI() {
-  if (!_openai) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return _openai;
+  if (!_genAI) _genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+  return _genAI;
 }
 
-// Full JSON Schema for Structured Outputs
+// Strip additionalProperties (not supported in Gemini responseSchema)
+function stripAdditionalProperties(schema) {
+  if (!schema || typeof schema !== 'object') return schema;
+  const { additionalProperties, ...rest } = schema;
+  if (rest.properties) {
+    rest.properties = Object.fromEntries(
+      Object.entries(rest.properties).map(([k, v]) => [k, stripAdditionalProperties(v)])
+    );
+  }
+  if (rest.items) rest.items = stripAdditionalProperties(rest.items);
+  return rest;
+}
+
 export const EPISODE_SCHEMA = {
   name: 'episode_generation',
   strict: true,
-  schema: {
+  schema: stripAdditionalProperties({
     type: 'object',
     properties: {
       project_title: { type: 'string' },
@@ -106,12 +118,12 @@ export const EPISODE_SCHEMA = {
       'continuity_summary','unresolved_conflicts','next_episode_hook'
     ],
     additionalProperties: false
-  }
+  })
 };
 
-// Cost estimation using gpt-4o-mini pricing
+// Gemini 2.0 Flash pricing
 export function estimateCostUsd(inputTokens, outputTokens) {
-  const inRate = 0.15 / 1_000_000;
-  const outRate = 0.60 / 1_000_000;
+  const inRate = 0.075 / 1_000_000;
+  const outRate = 0.30 / 1_000_000;
   return (inputTokens * inRate) + (outputTokens * outRate);
 }

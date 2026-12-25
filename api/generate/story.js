@@ -224,43 +224,35 @@ export default async function handler(req, res) {
     adminPromptOverrides
   });
 
-  const openai = getOpenAI();
+  const genAI = getOpenAI();
+  const model = genAI.getGenerativeModel({
+    model: config.gemini_model || process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: EPISODE_SCHEMA.schema,
+      maxOutputTokens: config.max_tokens_per_generation || 6000
+    }
+  });
+
   let inputTokens = 0, outputTokens = 0, result;
 
   try {
-    const response = await openai.responses.create({
-      model: config.openai_model || process.env.OPENAI_MODEL || 'gpt-4o-mini',
-      instructions: systemPrompt,
-      input: [{ role: 'user', content: userMessage }],
-      text: {
-        format: {
-          type: 'json_schema',
-          name: EPISODE_SCHEMA.name,
-          strict: EPISODE_SCHEMA.strict,
-          schema: EPISODE_SCHEMA.schema
-        }
-      },
-      max_output_tokens: config.max_tokens_per_generation || 6000
-    });
-
-    inputTokens = response.usage?.input_tokens || 0;
-    outputTokens = response.usage?.output_tokens || 0;
-    const rawText =
-      response.output_text ||
-      response.output?.find?.((o) => o.type === 'message')?.content?.find?.((c) => c.type === 'output_text')?.text;
-    if (!rawText) {
-      throw new Error('Resposta vazia da OpenAI');
-    }
+    const response = await model.generateContent(systemPrompt + '\n\n' + userMessage);
+    const usage = response.response.usageMetadata;
+    inputTokens = usage?.promptTokenCount || 0;
+    outputTokens = usage?.candidatesTokenCount || 0;
+    const rawText = response.response.text();
+    if (!rawText) throw new Error('Resposta vazia do Gemini');
     result = JSON.parse(rawText);
   } catch (aiErr) {
     await db.runTransaction(async (txn) => {
       txn.set(userRef, { daily_count: FieldValue.increment(-1) }, { merge: true });
     });
     await genRef.update({ status: 'failed', error: aiErr.message });
-    console.error('[Generate] OpenAI error:', aiErr);
+    console.error('[Generate] Gemini error:', aiErr);
     return res.status(502).json({
       error: 'Erro ao gerar conteúdo. Tente novamente.',
-      details: aiErr?.message || 'Erro desconhecido na OpenAI'
+      details: aiErr?.message || 'Erro desconhecido no Gemini'
     });
   }
 
