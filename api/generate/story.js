@@ -1,87 +1,16 @@
 import { getFirebaseAdmin, FieldValue } from '../lib/firebase-admin.js';
-import { verifyAuth, handleAuthError } from '../lib/auth-middleware.js';
 import { getAdminConfig } from '../lib/admin-config.js';
 import { getOpenAI, EPISODE_SCHEMA, estimateCostUsd } from '../lib/openai-client.js';
-import { buildPrompt } from '../prompts/builder.js';
 
-function countWords(text) {
-  if (!text) return 0;
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
+const SYSTEM_PROMPT = `Você é um gerador de histórias animadas em português brasileiro.
 
-function validateQuality(result, durationSeconds, wpm = 135) {
-  const errors = [];
-  const targetWords = Math.round((durationSeconds / 60) * wpm);
-  const actual = result.word_count || countWords(result.narration);
-  const tolerance = 0.20;
+Dado o resumo da história fornecido pelo usuário, gere exatamente dois campos:
 
-  if (actual < targetWords * (1 - tolerance)) {
-    errors.push(`Narração curta: ${actual} palavras, esperado ~${targetWords}`);
-  }
-  if (actual > targetWords * (1 + tolerance)) {
-    errors.push(`Narração longa: ${actual} palavras, esperado ~${targetWords}`);
-  }
-  if (!result.narration || result.narration.length < 50) {
-    errors.push('Narração ausente ou muito curta');
-  }
-  if (!result.scenes || result.scenes.length === 0) {
-    errors.push('Nenhuma cena gerada');
-  }
-  if (!result.animation_prompt || result.animation_prompt.length < 200) {
-    errors.push('Prompt de animação ausente ou incompleto');
-  }
-  if (!result.characters || result.characters.length === 0) {
-    errors.push('Nenhum personagem definido');
-  }
-  if (!result.thumbnail_prompt) {
-    errors.push('Thumbnail prompt ausente');
-  }
+1. narration: narração completa em português, fluida e envolvente, adequada para ser lida em voz alta como um curta-metragem animado. Sem tags técnicas, sem colchetes, apenas texto puro.
 
-  // Check narration is clean (no technical tags leaked in)
-  const techTagPattern = /\[\d+:\d+\]|\[cena\]|\[câmera\]|<[a-z]+>/i;
-  if (techTagPattern.test(result.narration)) {
-    errors.push('Narração contém tags técnicas');
-  }
+2. animation_prompt: prompt detalhado em inglês para geração de animação 3D, descrevendo estilo visual, personagens, ambientes, iluminação, câmera e atmosfera. Seja específico e rico em detalhes visuais.
 
-  // Check scene timestamps don't overlap (basic check)
-  if (result.scenes && result.scenes.length > 1) {
-    for (let i = 1; i < result.scenes.length; i++) {
-      const prev = result.scenes[i - 1];
-      const curr = result.scenes[i];
-      if (prev.time_end && curr.time_start && prev.time_end > curr.time_start) {
-        errors.push(`Cenas ${i} e ${i + 1} com timestamps sobrepostos`);
-        break;
-      }
-    }
-  }
-
-  return errors;
-}
-
-async function clearStaleReservation(db, uid, userData) {
-  const reservedUntil = userData.reserved_until?.toDate?.() || userData.reserved_until;
-  if (!reservedUntil) return;
-  if (new Date(reservedUntil) < new Date()) {
-    await db.collection('users').doc(uid).update({
-      credits_reserved: 0,
-      reserved_until: null
-    });
-  }
-}
-
-async function loadPreviousEpisodes(db, projectId, uid) {
-  try {
-    const snap = await db.collection('episodes')
-      .where('project_id', '==', projectId)
-      .where('uid', '==', uid)
-      .orderBy('number', 'asc')
-      .limit(10)
-      .get();
-    return snap.docs.map(d => ({ ...d.data(), episode_number: d.data().number }));
-  } catch {
-    return [];
-  }
-}
+Responda apenas com o JSON estruturado conforme o schema.`;
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -90,31 +19,15 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const user = { uid: req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'anonymous', email: '', hasGenerator: true, isAdmin: false };
-
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   body = body || {};
 
-  const {
-    idempotency_key,
-    project_id,
-    episode_number = 1,
-    total_episodes = 1,
-    idea = '',
-    style = '',
-    duration_seconds = 60,
-    product_plug = '',
-    cta_goal = '',
-    wpm
-  } = body;
+  const { idempotency_key, idea = '' } = body;
 
   if (!idempotency_key) return res.status(400).json({ error: 'idempotency_key obrigatório' });
-  if (!idea || idea.trim().length === 0) return res.status(400).json({ error: 'idea obrigatória' });
-  if (idea.length > 2000) return res.status(400).json({ error: 'idea muito longa (máx 2000 chars)' });
-  if (duration_seconds < 10 || duration_seconds > 600) {
-    return res.status(400).json({ error: 'duration_seconds deve estar entre 10 e 600' });
-  }
+  if (!idea || idea.trim().length === 0) return res.status(400).json({ error: 'Descreva sua história' });
+  if (idea.length > 2000) return res.status(400).json({ error: 'Descrição muito longa (máx 2000 chars)' });
 
   const { db } = getFirebaseAdmin();
   const config = await getAdminConfig(db);
@@ -128,101 +41,38 @@ export default async function handler(req, res) {
   const existingGen = await genRef.get();
   if (existingGen.exists) {
     const d = existingGen.data();
-    if (d.status === 'success') {
-      return res.status(200).json({ ...d.result, generation_id: idempotency_key });
-    }
-    if (d.status === 'pending') {
-      return res.status(409).json({ error: 'Geração em andamento. Aguarde.' });
-    }
+    if (d.status === 'success') return res.status(200).json({ ...d.result, generation_id: idempotency_key });
+    if (d.status === 'pending') return res.status(409).json({ error: 'Geração em andamento. Aguarde.' });
   }
 
-  // Global USD limits
+  // Global USD daily limit
+  const todayKey = new Date().toISOString().slice(0, 10);
   const globalSnap = await db.collection('admin_config').doc('global_usage').get();
   const globalData = globalSnap.exists ? globalSnap.data() : {};
-  const todayKey = new Date().toISOString().slice(0, 10);
   if (globalData.daily_date === todayKey && (globalData.daily_usd_used || 0) >= (config.daily_usd_limit || 10)) {
     return res.status(429).json({ error: 'Limite diário de gerações atingido. Tente amanhã.' });
   }
 
+  // Per-IP daily limit
+  const uid = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'anonymous';
   const DAILY_LIMIT = config.daily_generations_per_user || 4;
-  const uid = user.uid;
-  const todayStr = new Date().toISOString().slice(0, 10);
-
+  const todayStr = todayKey;
   const userRef = db.collection('users').doc(uid);
-  const freshUserSnap = await userRef.get();
-  const freshUser = freshUserSnap.data() || {};
 
-  const dailyCount = freshUser.daily_reset_date === todayStr ? (freshUser.daily_count || 0) : 0;
-  if (dailyCount >= DAILY_LIMIT) {
-    return res.status(429).json({ error: `Limite de ${DAILY_LIMIT} gerações por dia atingido. Volte amanhã.` });
-  }
-
-  // Increment daily count atomically
   try {
     await db.runTransaction(async (txn) => {
       const snap = await txn.get(userRef);
       const data = snap.data() || {};
       const count = data.daily_reset_date === todayStr ? (data.daily_count || 0) : 0;
       if (count >= DAILY_LIMIT) throw new Error('daily_limit');
-      txn.set(userRef, {
-        daily_count: count + 1,
-        daily_reset_date: todayStr,
-        uid, email: user.email || '', has_generator: true
-      }, { merge: true });
+      txn.set(userRef, { daily_count: count + 1, daily_reset_date: todayStr, uid }, { merge: true });
     });
   } catch (err) {
     if (err.message === 'daily_limit') return res.status(429).json({ error: `Limite de ${DAILY_LIMIT} gerações por dia atingido.` });
     return res.status(500).json({ error: err.message });
   }
 
-  await genRef.set({
-    uid,
-    project_id: project_id || null,
-    episode_number,
-    status: 'pending',
-    created_at: FieldValue.serverTimestamp()
-  });
-
-  // Load project context
-  let project = null;
-  let existingCharacters = [];
-  let previousEpisodes = [];
-  let adminPromptOverrides = {};
-
-  if (project_id) {
-    try {
-      const projSnap = await db.collection('projects').doc(project_id).get();
-      if (projSnap.exists && projSnap.data().uid === uid) {
-        project = { id: project_id, ...projSnap.data() };
-        existingCharacters = project.characters || [];
-        previousEpisodes = await loadPreviousEpisodes(db, project_id, uid);
-      }
-    } catch (e) {
-      console.warn('[Generate] Could not load project context:', e.message);
-    }
-  }
-
-  // Load admin prompt overrides from Firestore
-  try {
-    const promptsSnap = await db.collection('admin_config').doc('prompts').get();
-    if (promptsSnap.exists) adminPromptOverrides = promptsSnap.data();
-  } catch { /* use defaults */ }
-
-  // Build the prompt using modular system
-  const { systemPrompt, userMessage } = buildPrompt({
-    storyIdea: idea,
-    durationSeconds: duration_seconds,
-    episodeNumber: episode_number,
-    totalEpisodes: total_episodes,
-    style,
-    productPlug: product_plug,
-    ctaGoal: cta_goal,
-    existingCharacters,
-    project,
-    previousEpisodes,
-    wpm: wpm || config.narration_wpm || 135,
-    adminPromptOverrides
-  });
+  await genRef.set({ uid, status: 'pending', created_at: FieldValue.serverTimestamp() });
 
   const genAI = getOpenAI();
   const model = genAI.getGenerativeModel({
@@ -230,17 +80,17 @@ export default async function handler(req, res) {
     generationConfig: {
       responseMimeType: 'application/json',
       responseSchema: EPISODE_SCHEMA.schema,
-      maxOutputTokens: config.max_tokens_per_generation || 6000
+      maxOutputTokens: config.max_tokens_per_generation || 8192
     }
   });
 
   let inputTokens = 0, outputTokens = 0, result;
 
   try {
-    const response = await model.generateContent(systemPrompt + '\n\n' + userMessage);
+    const response = await model.generateContent(SYSTEM_PROMPT + '\n\nHistória: ' + idea);
     const usage = response.response.usageMetadata;
     inputTokens = usage?.promptTokenCount || 0;
-    outputTokens = usage?.candidatesTokenCount || 0;
+    outputTokens = (usage?.candidatesTokenCount || 0) + (usage?.thoughtsTokenCount || 0);
     const rawText = response.response.text();
     if (!rawText) throw new Error('Resposta vazia do Gemini');
     result = JSON.parse(rawText);
@@ -256,70 +106,16 @@ export default async function handler(req, res) {
     });
   }
 
-  // Quality validation (programmatic — no extra API calls)
-  const qualityErrors = validateQuality(result, duration_seconds, wpm || config.narration_wpm || 135);
-  if (qualityErrors.length > 0) {
-    console.warn('[Generate] Quality warnings:', qualityErrors);
-    // Non-fatal: log but don't fail. Surface to client as warnings.
-  }
-
-  // Enrich word_count if AI didn't set it correctly
-  if (!result.word_count) {
-    result.word_count = countWords(result.narration);
+  if (!result.narration || !result.animation_prompt) {
+    await genRef.update({ status: 'failed', error: 'Campos ausentes na resposta' });
+    return res.status(502).json({ error: 'Resposta incompleta do modelo. Tente novamente.' });
   }
 
   const costUsd = estimateCostUsd(inputTokens, outputTokens);
 
-  let episodeId;
   await db.runTransaction(async (txn) => {
-    txn.set(userRef, {
-      daily_tokens_used: FieldValue.increment(inputTokens + outputTokens)
-    }, { merge: true });
-
-    txn.update(genRef, {
-      status: 'success',
-      model: config.openai_model || 'gpt-4o-mini',
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-      cost_usd_estimated: costUsd,
-      quality_warnings: qualityErrors,
-      result
-    });
-
-    if (project_id) {
-      const epRef = db.collection('episodes').doc();
-      episodeId = epRef.id;
-      txn.set(epRef, {
-        project_id,
-        uid,
-        number: episode_number,
-        title: result.episode_title,
-        summary: result.continuity_summary,
-        narration: result.narration,
-        word_count: result.word_count,
-        estimated_duration_seconds: result.estimated_duration_seconds,
-        animation_prompt: result.animation_prompt,
-        scenes: result.scenes || [],
-        characters: result.characters || [],
-        environments: result.environments || [],
-        sound_design: result.sound_design || '',
-        social_caption: result.social_caption,
-        thumbnail_prompt: result.thumbnail_prompt,
-        cta: result.cta,
-        continuity_summary: result.continuity_summary,
-        unresolved_conflicts: result.unresolved_conflicts,
-        next_episode_hook: result.next_episode_hook,
-        generation_id: idempotency_key,
-        created_at: FieldValue.serverTimestamp()
-      });
-
-      const projRef = db.collection('projects').doc(project_id);
-      txn.update(projRef, {
-        characters: result.characters || existingCharacters,
-        episode_count: FieldValue.increment(1),
-        updated_at: FieldValue.serverTimestamp()
-      });
-    }
+    txn.set(userRef, { daily_tokens_used: FieldValue.increment(inputTokens + outputTokens) }, { merge: true });
+    txn.update(genRef, { status: 'success', input_tokens: inputTokens, output_tokens: outputTokens, cost_usd_estimated: costUsd, result });
   });
 
   // Update global usage (non-critical)
@@ -328,29 +124,20 @@ export default async function handler(req, res) {
     await db.runTransaction(async (txn) => {
       const snap = await txn.get(globalRef);
       const d = snap.exists ? snap.data() : {};
-      const isToday = d.daily_date === todayKey;
-      const isThisMonth = d.monthly_date === todayKey.slice(0, 7);
       txn.set(globalRef, {
         daily_date: todayKey,
-        daily_usd_used: isToday ? (d.daily_usd_used || 0) + costUsd : costUsd,
+        daily_usd_used: d.daily_date === todayKey ? (d.daily_usd_used || 0) + costUsd : costUsd,
         monthly_date: todayKey.slice(0, 7),
-        monthly_usd_used: isThisMonth ? (d.monthly_usd_used || 0) + costUsd : costUsd
+        monthly_usd_used: d.monthly_date === todayKey.slice(0, 7) ? (d.monthly_usd_used || 0) + costUsd : costUsd
       }, { merge: true });
     });
   } catch (e) {
     console.warn('[Generate] Could not update global usage:', e.message);
   }
 
-  const freshSnap = await userRef.get();
-  const freshData = freshSnap.data() || {};
-  const generationsToday = freshData.daily_reset_date === todayStr ? (freshData.daily_count || 0) : 0;
-
   return res.status(200).json({
-    ...result,
-    generation_id: idempotency_key,
-    episode_id: episodeId || null,
-    generations_today: generationsToday,
-    generations_remaining: Math.max(0, DAILY_LIMIT - generationsToday),
-    quality_warnings: qualityErrors.length > 0 ? qualityErrors : undefined
+    narration: result.narration,
+    animation_prompt: result.animation_prompt,
+    generation_id: idempotency_key
   });
 }

@@ -5,7 +5,7 @@ const DEFAULTS = {
   generation_credits_cost: 5,
   credit_packs: [],
   generation_kill_switch: false,
-  max_tokens_per_generation: 4000,
+  max_tokens_per_generation: 32768,
   max_context_chars: 8000,
   max_daily_tokens_per_user: 20000,
   daily_usd_limit: 10,

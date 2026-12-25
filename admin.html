@@ -293,7 +293,7 @@ function loadConfig() {
     document.getElementById('cfgInitialCredits').value = d.initial_credits || 50;
     document.getElementById('cfgGenCost').value = d.generation_credits_cost || 5;
     document.getElementById('cfgModel').value = d.openai_model || 'gpt-4o-mini';
-    document.getElementById('cfgMaxTokens').value = d.max_tokens_per_generation || 4000;
+    document.getElementById('cfgMaxTokens').value = d.max_tokens_per_generation || 32768;
     document.getElementById('cfgDailyUsd').value = d.daily_usd_limit || 10;
     document.getElementById('cfgMonthlyUsd').value = d.monthly_usd_limit || 100;
     document.getElementById('cfgSystemPrompt').value = d.system_prompt_base || '';
