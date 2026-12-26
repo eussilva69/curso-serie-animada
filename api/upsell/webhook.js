@@ -19,7 +19,7 @@ export default async function handler(req, res) {
 
   try {
     const snap = await db.collection('payments').doc(String(paymentId)).get();
-    if (snap.exists && snap.data().processed && snap.data().activation_key) {
+    if (snap.exists && snap.data().processed) {
       return res.status(200).json({ received: true, status: 'already_processed' });
     }
     if (!snap.exists || snap.data().type !== 'upsell') {
@@ -34,19 +34,29 @@ export default async function handler(req, res) {
     const mpData = await mpRes.json();
     if (mpData.status === 'approved') {
       const paymentData = snap.data();
-      const { key, created } = await issueActivationKey(db, {
-        buyerEmail: paymentData.buyer_email,
-        buyerName: paymentData.buyer_name,
-        paymentId: String(paymentId),
-        source: 'purchase'
-      });
+      const productType = paymentData.product_type || 'generator';
+      const needsKey = productType === 'generator' || productType === 'bundle';
 
-      if (created && paymentData.buyer_email) {
-        await sendActivationKeyEmail(
-          paymentData.buyer_email.toLowerCase(),
-          paymentData.buyer_name,
-          key
-        ).catch(e => console.warn('[Upsell Webhook] email failed:', e.message));
+      if (needsKey) {
+        const { key, created } = await issueActivationKey(db, {
+          buyerEmail: paymentData.buyer_email,
+          buyerName: paymentData.buyer_name,
+          paymentId: String(paymentId),
+          source: 'purchase'
+        });
+        if (created && paymentData.buyer_email) {
+          await sendActivationKeyEmail(
+            paymentData.buyer_email.toLowerCase(),
+            paymentData.buyer_name,
+            key
+          ).catch(e => console.warn('[Upsell Webhook] email failed:', e.message));
+        }
+      } else {
+        // course_2d3d — mark processed without key
+        await db.collection('payments').doc(String(paymentId)).set(
+          { processed: true, status: 'approved' },
+          { merge: true }
+        );
       }
     }
 

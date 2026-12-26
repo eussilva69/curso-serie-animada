@@ -2,6 +2,12 @@ import { randomUUID } from 'crypto';
 import { getFirebaseAdmin, FieldValue } from '../lib/firebase-admin.js';
 import { getAdminConfig } from '../lib/admin-config.js';
 
+const PRODUCT_DESCRIPTIONS = {
+  generator: 'Gerador de Histórias IA',
+  course_2d3d: 'Curso Estilo 2D + Cenário 3D',
+  bundle: 'Gerador IA + Curso 2D/3D'
+};
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -13,8 +19,11 @@ export default async function handler(req, res) {
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   body = body || {};
 
-  const { payment_id } = body;
+  const { payment_id, product_type = 'generator' } = body;
   if (!payment_id) return res.status(400).json({ error: 'payment_id obrigatório' });
+  if (!['generator', 'course_2d3d', 'bundle'].includes(product_type)) {
+    return res.status(400).json({ error: 'product_type inválido' });
+  }
 
   const { db } = getFirebaseAdmin();
   const config = await getAdminConfig(db);
@@ -23,7 +32,6 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'Upsell temporariamente indisponível' });
   }
 
-  // Fetch buyer info from Firestore — never trust URL params
   const coursePaymentSnap = await db.collection('payments').doc(String(payment_id)).get();
   if (!coursePaymentSnap.exists) {
     return res.status(404).json({ error: 'Pagamento do curso não encontrado' });
@@ -35,7 +43,13 @@ export default async function handler(req, res) {
 
   const buyerEmail = (courseData.buyer_email || '').toLowerCase();
   const buyerName = courseData.buyer_name || 'Aluno(a)';
-  const price = Number(config.upsell_price || 19.90);
+
+  const priceMap = {
+    generator: Number(config.upsell_price || 19.90),
+    course_2d3d: Number(config.course_2d3d_price || 9.00),
+    bundle: Number(config.bundle_price || 22.00)
+  };
+  const price = priceMap[product_type];
 
   const token = (process.env.MERCADO_PAGO_ACCESS_TOKEN || '').trim();
   if (!token) return res.status(500).json({ error: 'Token MP não configurado' });
@@ -46,14 +60,14 @@ export default async function handler(req, res) {
 
   const mpPayload = {
     transaction_amount: price,
-    description: 'Gerador de Histórias IA',
+    description: PRODUCT_DESCRIPTIONS[product_type],
     payment_method_id: 'pix',
     notification_url: `${process.env.SITE_URL || 'https://lucasvideos.vercel.app'}/api/upsell/webhook`,
     metadata: {
       buyer_email: buyerEmail,
       buyer_name: buyerName,
       course_payment_id: payment_id,
-      product_type: 'upsell_generator'
+      product_type
     },
     payer: {
       email: buyerEmail,
@@ -82,10 +96,10 @@ export default async function handler(req, res) {
 
     const upsellPaymentId = String(mpData.id);
 
-    // Persist to Firestore with create() for idempotency
     try {
       await db.collection('payments').doc(upsellPaymentId).create({
         type: 'upsell',
+        product_type,
         status: 'pending',
         amount: price,
         buyer_email: buyerEmail,
@@ -96,8 +110,7 @@ export default async function handler(req, res) {
         created_at: FieldValue.serverTimestamp()
       });
     } catch (e) {
-      // Doc already exists — duplicate request, return existing payment data
-      if (e.code !== 6) throw e; // 6 = ALREADY_EXISTS
+      if (e.code !== 6) throw e;
     }
 
     const poi = mpData.point_of_interaction?.transaction_data || {};

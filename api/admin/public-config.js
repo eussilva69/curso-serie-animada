@@ -9,6 +9,8 @@ export default async function handler(req, res) {
     const config = await getAdminConfig(db);
     res.status(200).json({
       upsell_price: config.upsell_price,
+      course_2d3d_price: config.course_2d3d_price,
+      bundle_price: config.bundle_price,
       upsell_enabled: config.upsell_enabled !== false
     });
   } catch (err) {

@@ -1,5 +1,8 @@
 const DEFAULTS = {
   upsell_price: 19.90,
+  course_2d3d_price: 9.00,
+  bundle_price: 22.00,
+  course_2d3d_url: 'https://youtu.be/bcSQOIU7Jrk?is=i8R5xpgOzHQLw-aE',
   upsell_enabled: true,
   initial_credits: 50,
   generation_credits_cost: 5,
