@@ -9,54 +9,143 @@
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #FFF7F2; --paper: #FFE3EC; --teal: #20A5A0; --sun: #FFCF3D; --ink: #16131F;
-  --card: #FFFFFF; --muted: #4A4458; --cta: #FF5D8F; --pink: #FF8FB1; --green: #0ea86d;
+  --ink: #16131F; --card: #fff; --muted: #4A4458;
+  --cta: #FF5D8F; --green: #0ea86d; --teal: #20A5A0;
   --font-display: "Lilita One", "Arial Black", system-ui, sans-serif;
   --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   --line: 3px solid var(--ink); --pop: 4px 4px 0 var(--ink);
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body { background: var(--bg); background-image: radial-gradient(rgba(255,93,143,.16) 1.4px, transparent 1.6px); background-size: 18px 18px; color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.5; }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; }
-h1 { font-size: clamp(26px,7vw,42px); line-height: 1.1; }
-h2 { font-size: clamp(20px,5vw,28px); line-height: 1.2; }
-p { margin: 0; }
-a { color: inherit; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #000; color: var(--ink); font-family: var(--font-body); }
 
-.banner { position: sticky; top: 0; z-index: 10; background: var(--ink); color: #fff; text-align: center; font-weight: 800; font-size: 14px; padding: 9px 14px; }
-.banner b { color: var(--pink); }
+/* ── VSL Stage ── */
+#vslStage {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+#vslVideo {
+  display: block;
+  max-width: 100%;
+  max-height: 100dvh;
+  width: auto;
+  height: 100dvh;
+  object-fit: contain;
+}
 
-.wrap { max-width: 600px; margin: 0 auto; padding: 0 18px 48px; }
-section { padding: 24px 0; }
-.stack { display: flex; flex-direction: column; gap: 14px; }
+/* Countdown pill */
+#countdown {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,.6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 7px 18px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  transition: opacity .4s;
+  white-space: nowrap;
+}
+
+/* ── CTA Overlay ── */
+#ctaOverlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  align-items: flex-end;
+  justify-content: center;
+  /* dark vignette at bottom so cards are readable */
+  background: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.55) 40%, rgba(0,0,0,.85) 100%);
+  animation: fadeIn .5s ease;
+}
+#ctaOverlay.open { display: flex; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+#ctaPanel {
+  width: 100%;
+  max-width: 560px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 16px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: slideUp .45s cubic-bezier(.22,1,.36,1);
+}
+@keyframes slideUp { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+#ctaPanel h2 {
+  font-family: var(--font-display);
+  font-size: clamp(20px,5vw,28px);
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0,0,0,.8);
+  text-align: center;
+}
 
 /* Choice cards */
-.choices { display: flex; flex-direction: column; gap: 16px; }
-.choice-card { background: var(--card); border: var(--line); border-radius: 20px; box-shadow: var(--pop); padding: 22px; position: relative; cursor: pointer; transition: transform .12s, box-shadow .12s; }
-.choice-card:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 var(--ink); }
+.choice-card {
+  background: var(--card);
+  border: var(--line);
+  border-radius: 18px;
+  box-shadow: var(--pop);
+  padding: 18px;
+  position: relative;
+}
 .choice-card.best { border-color: var(--green); background: #f0fff8; }
-.best-badge { position: absolute; top: -13px; left: 20px; background: var(--green); color: #fff; font-weight: 800; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; padding: 4px 12px; border-radius: 999px; border: 2px solid var(--ink); }
-.card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.card-title { font-family: var(--font-display); font-size: clamp(18px,5vw,24px); }
+.best-badge {
+  position: absolute; top: -12px; left: 16px;
+  background: var(--green); color: #fff;
+  font-weight: 800; font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+  padding: 3px 12px; border-radius: 999px; border: 2px solid var(--ink);
+}
+.card-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.card-title { font-family: var(--font-display); font-size: clamp(16px,4vw,21px); }
 .card-price { text-align: right; flex-shrink: 0; }
-.price-old { text-decoration: line-through; color: var(--muted); font-size: 13px; }
-.price-new { font-family: var(--font-display); font-size: 32px; color: var(--cta); line-height: 1; }
+.price-old { text-decoration: line-through; color: var(--muted); font-size: 12px; }
+.price-new { font-family: var(--font-display); font-size: 28px; color: var(--cta); line-height: 1; }
 .choice-card.best .price-new { color: var(--green); }
-.card-desc { color: var(--muted); font-size: 15px; margin-top: 8px; }
-.card-items { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.card-desc { color: var(--muted); font-size: 14px; margin-top: 6px; }
+.card-items { list-style: none; margin: 8px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .card-items li::before { content: "✓ "; font-weight: 800; color: var(--green); }
-.btn { display: flex; align-items: center; justify-content: center; text-align: center; font-family: var(--font-display); font-size: 18px; padding: 14px 18px; border: var(--line); border-radius: 14px; box-shadow: var(--pop); background: var(--cta); color: #fff; cursor: pointer; transition: transform .12s, box-shadow .12s; margin-top: 14px; width: 100%; }
+
+.btn {
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-size: 17px;
+  padding: 13px 16px; border: var(--line); border-radius: 12px;
+  box-shadow: var(--pop); background: var(--cta); color: #fff;
+  cursor: pointer; transition: transform .12s, box-shadow .12s;
+  margin-top: 12px; width: 100%;
+}
 .btn:hover { transform: translate(-1px,-1px); box-shadow: 6px 6px 0 var(--ink); }
-.btn:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
 .btn.btn-green { background: var(--green); }
-.btn-skip { background: none; border: none; box-shadow: none; color: var(--muted); font-size: 14px; text-decoration: underline; cursor: pointer; padding: 8px; font-family: var(--font-body); display: block; margin: 16px auto 0; }
+.btn-skip {
+  background: none; border: none; box-shadow: none;
+  color: rgba(255,255,255,.65); font-size: 13px; text-decoration: underline;
+  cursor: pointer; padding: 6px; font-family: var(--font-body);
+  text-align: center;
+}
 
 /* PIX Modal */
-.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(22,19,31,.7); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(22,19,31,.75); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
 .modal-overlay.open { display: flex; }
-.modal { background: #fff; border: var(--line); border-radius: 20px; box-shadow: 8px 8px 0 var(--ink); padding: 24px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; max-height: 90vh; overflow-y: auto; }
-.modal h3 { font-family: var(--font-display); font-size: 22px; margin: 0; }
+.modal {
+  background: #fff; border: var(--line); border-radius: 20px;
+  box-shadow: 8px 8px 0 var(--ink); padding: 24px;
+  width: 100%; max-width: 440px;
+  display: flex; flex-direction: column; gap: 16px;
+  max-height: 90dvh; overflow-y: auto;
+}
+.modal h3 { font-family: var(--font-display); font-size: 22px; }
 .qr-img { border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; margin: 0 auto; max-width: 200px; }
 .qr-img img { width: 100%; display: block; }
 .pix-code-wrap { background: #f5f5f5; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; font-family: monospace; font-size: 11px; word-break: break-all; color: #333; }
@@ -69,121 +158,139 @@ section { padding: 24px 0; }
 </head>
 <body>
 
-<div class="banner">
-  🎉 Sua compra foi aprovada! <b>Aproveite esta oferta exclusiva</b>
+<!-- VSL Stage -->
+<div id="vslStage">
+  <video id="vslVideo" src="/vsl-gerador-e-curso.mp4" playsinline controls></video>
+  <div id="countdown">🔒 Oferta em <span id="countNum">45</span>s</div>
 </div>
 
-<div class="wrap">
-  <section class="stack">
-    <h1>Quer ir ainda mais longe na criação dos seus vídeos?</h1>
-    <p style="font-size:18px;color:var(--muted)">Escolha o que faz mais sentido pra você agora. As duas opções juntas saem mais barato.</p>
-  </section>
+<!-- CTA Overlay (over video) -->
+<div id="ctaOverlay">
+  <div id="ctaPanel">
+    <h2>Escolha sua oferta</h2>
 
-  <section>
-    <div class="choices" id="choicesSection">
-
-      <!-- Bundle — MELHOR OFERTA -->
-      <div class="choice-card best">
-        <div class="best-badge">⭐ MELHOR OFERTA</div>
-        <div class="card-header">
-          <div class="card-title">Gerador IA + Curso 2D/3D</div>
-          <div class="card-price">
-            <div class="price-old">De R$28,90</div>
-            <div class="price-new" id="priceBundle">R$22,00</div>
-          </div>
+    <!-- Bundle -->
+    <div class="choice-card best">
+      <div class="best-badge">⭐ MELHOR OFERTA</div>
+      <div class="card-row">
+        <div class="card-title">Gerador IA + Curso 2D/3D</div>
+        <div class="card-price">
+          <div class="price-old">De R$28,90</div>
+          <div class="price-new" id="priceBundle">R$22,00</div>
         </div>
-        <p class="card-desc">Os dois produtos juntos com desconto. Cria histórias com IA e aprende o estilo 2D + cenário 3D.</p>
-        <ul class="card-items">
-          <li>Gerador de prompt e narração com IA</li>
-          <li>Curso completo estilo personagem 2D + cenário 3D</li>
-          <li>Acesso imediato aos dois</li>
-        </ul>
-        <button class="btn btn-green" onclick="selectProduct('bundle')">⭐ QUERO OS DOIS</button>
       </div>
-
-      <!-- Gerador IA -->
-      <div class="choice-card">
-        <div class="card-header">
-          <div class="card-title">Gerador de Histórias IA</div>
-          <div class="card-price">
-            <div class="price-old">De R$49,90</div>
-            <div class="price-new" id="priceGenerator">R$19,90</div>
-          </div>
-        </div>
-        <p class="card-desc">Descreva sua ideia e receba narração pronta + prompt de animação profissional.</p>
-        <ul class="card-items">
-          <li>Narração pronta para ElevenLabs</li>
-          <li>Prompt de animação detalhado</li>
-          <li>Acesso imediato via link</li>
-        </ul>
-        <button class="btn" onclick="selectProduct('generator')">🤖 QUERO O GERADOR</button>
-      </div>
-
-      <!-- Curso 2D+3D -->
-      <div class="choice-card">
-        <div class="card-header">
-          <div class="card-title">Curso Estilo 2D + Cenário 3D</div>
-          <div class="card-price">
-            <div class="price-new" id="priceCourse">R$9,00</div>
-          </div>
-        </div>
-        <p class="card-desc">Aprenda a fazer vídeos animados no estilo personagem 2D com cenários em 3D — como no vídeo que você já viu.</p>
-        <ul class="card-items">
-          <li>Técnica passo a passo</li>
-          <li>Acesso imediato ao vídeo</li>
-        </ul>
-        <button class="btn" onclick="selectProduct('course_2d3d')">🎬 QUERO O CURSO</button>
-      </div>
-
+      <p class="card-desc">Os dois com desconto. Cria histórias com IA e aprende o estilo do vídeo.</p>
+      <ul class="card-items">
+        <li>Gerador de prompt e narração IA</li>
+        <li>Curso completo 2D + cenário 3D</li>
+      </ul>
+      <button class="btn btn-green" onclick="selectProduct('bundle')">⭐ QUERO OS DOIS</button>
     </div>
 
-    <button class="btn-skip" id="btnSkip">Não, obrigado. Já tenho o suficiente.</button>
-  </section>
+    <!-- Gerador -->
+    <div class="choice-card">
+      <div class="card-row">
+        <div class="card-title">Gerador de Histórias IA</div>
+        <div class="card-price">
+          <div class="price-old">De R$49,90</div>
+          <div class="price-new" id="priceGenerator">R$19,90</div>
+        </div>
+      </div>
+      <p class="card-desc">Descreva a ideia → narração + prompt prontos.</p>
+      <ul class="card-items">
+        <li>Narração pronta para ElevenLabs</li>
+        <li>Prompt de animação detalhado</li>
+      </ul>
+      <button class="btn" onclick="selectProduct('generator')">🤖 QUERO O GERADOR</button>
+    </div>
+
+    <!-- Curso 2D+3D -->
+    <div class="choice-card">
+      <div class="card-row">
+        <div class="card-title">Curso Estilo 2D + Cenário 3D</div>
+        <div class="card-price">
+          <div class="price-new" id="priceCourse">R$9,00</div>
+        </div>
+      </div>
+      <p class="card-desc">Aprende o estilo do vídeo que você acabou de ver.</p>
+      <ul class="card-items">
+        <li>Técnica passo a passo</li>
+        <li>Acesso imediato</li>
+      </ul>
+      <button class="btn" onclick="selectProduct('course_2d3d')">🎬 QUERO O CURSO</button>
+    </div>
+
+    <button class="btn-skip" id="btnSkip">Não, obrigado.</button>
+  </div>
 </div>
 
 <!-- PIX Modal -->
 <div class="modal-overlay" id="pixModal">
   <div class="modal">
     <h3>💳 Pague com Pix</h3>
-    <p style="font-size:14px;color:var(--muted)">Escaneie o QR Code ou copie a chave Pix abaixo:</p>
+    <p style="font-size:14px;color:var(--muted)">Escaneie o QR Code ou copie a chave Pix:</p>
     <div class="qr-img" id="qrImgWrap" style="display:none"><img id="qrImg" src="" alt="QR Code Pix"></div>
     <div class="pix-code-wrap" id="pixCodeText" style="display:none"></div>
     <button class="copy-btn" id="copyPixBtn">📋 Copiar chave Pix</button>
     <div class="status-badge" id="pixStatusBadge">⏳ Aguardando pagamento...</div>
-    <p style="font-size:12px;color:var(--muted);text-align:center">O acesso será liberado automaticamente após a confirmação.</p>
+    <p style="font-size:12px;color:var(--muted);text-align:center">Acesso liberado automaticamente após confirmação.</p>
     <button class="btn-secondary" onclick="closeModal()">✕ Fechar</button>
   </div>
 </div>
 
 <script>
 (function() {
+  var UNLOCK_AT = 45; // seconds of watch time before CTA appears
+
   var params = new URLSearchParams(window.location.search);
   var coursePid = params.get('pid') || '';
   var buyerEmail = params.get('email') || '';
-  var selectedProduct = null;
   var upsellPaymentId = null;
   var pollInterval = null;
   var pollCount = 0;
+  var unlocked = false;
 
-  // Load prices from admin config
+  // Load prices
   fetch('/api/admin/public-config').then(function(r) { return r.json(); }).then(function(d) {
     if (d.upsell_price) document.getElementById('priceGenerator').textContent = 'R$' + Number(d.upsell_price).toFixed(2).replace('.', ',');
     if (d.course_2d3d_price) document.getElementById('priceCourse').textContent = 'R$' + Number(d.course_2d3d_price).toFixed(2).replace('.', ',');
     if (d.bundle_price) document.getElementById('priceBundle').textContent = 'R$' + Number(d.bundle_price).toFixed(2).replace('.', ',');
   }).catch(function() {});
 
+  var video = document.getElementById('vslVideo');
+  var countEl = document.getElementById('countNum');
+  var countPill = document.getElementById('countdown');
+
+  video.addEventListener('timeupdate', function() {
+    if (unlocked) return;
+    var remaining = Math.max(0, Math.ceil(UNLOCK_AT - video.currentTime));
+    countEl.textContent = remaining;
+    if (video.currentTime >= UNLOCK_AT) {
+      unlock();
+    }
+  });
+
+  // Also unlock if video ends before UNLOCK_AT
+  video.addEventListener('ended', function() {
+    if (!unlocked) unlock();
+  });
+
+  function unlock() {
+    unlocked = true;
+    countPill.style.opacity = '0';
+    setTimeout(function() { countPill.style.display = 'none'; }, 400);
+    document.getElementById('ctaOverlay').classList.add('open');
+    // pause not needed — video keeps playing behind overlay
+  }
+
   document.getElementById('btnSkip').addEventListener('click', function() {
     window.location.href = '/thanks.html?pid=' + encodeURIComponent(coursePid);
   });
 
   window.selectProduct = function(productType) {
-    selectedProduct = productType;
-    var btns = document.querySelectorAll('.choice-card button');
-    btns.forEach(function(b) { b.disabled = true; b.textContent = 'Gerando Pix...'; });
-    createUpsellPix(productType);
-  };
-
-  function createUpsellPix(productType) {
+    document.querySelectorAll('.choice-card button').forEach(function(b) {
+      b.disabled = true; b.textContent = 'Gerando Pix...';
+    });
     fetch('/api/upsell/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -197,8 +304,8 @@ section { padding: 24px 0; }
       showPixModal(data);
       startPolling();
     })
-    .catch(function(e) { alert('Erro ao criar Pix: ' + e.message); resetBtns(); });
-  }
+    .catch(function(e) { alert('Erro: ' + e.message); resetBtns(); });
+  };
 
   function showPixModal(data) {
     var qrWrap = document.getElementById('qrImgWrap');
@@ -224,8 +331,7 @@ section { padding: 24px 0; }
   function startPolling() {
     pollCount = 0;
     pollInterval = setInterval(function() {
-      pollCount++;
-      if (pollCount > 180) { clearInterval(pollInterval); return; }
+      if (++pollCount > 180) { clearInterval(pollInterval); return; }
       fetch('/api/upsell/status?id=' + encodeURIComponent(upsellPaymentId))
         .then(function(r) { return r.json(); })
         .then(function(data) {
@@ -250,16 +356,12 @@ section { padding: 24px 0; }
   }
 
   function handleApproved(data) {
-    var hasKey = data.activation_key;
-    var hasCourse = data.course_url;
-
-    if (hasKey && hasCourse) {
-      // Bundle: go to generator, course link on success page
+    if (data.activation_key && data.course_url) {
       localStorage.setItem('course_2d3d_url', data.course_url);
       window.location.href = '/generator.html?access=' + encodeURIComponent(data.activation_key);
-    } else if (hasKey) {
+    } else if (data.activation_key) {
       window.location.href = '/generator.html?access=' + encodeURIComponent(data.activation_key);
-    } else if (hasCourse) {
+    } else if (data.course_url) {
       window.location.href = data.course_url;
     } else {
       window.location.href = '/thanks.html?pid=' + encodeURIComponent(coursePid);
@@ -268,11 +370,10 @@ section { padding: 24px 0; }
 
   function resetBtns() {
     var labels = { bundle: '⭐ QUERO OS DOIS', generator: '🤖 QUERO O GERADOR', course_2d3d: '🎬 QUERO O CURSO' };
-    var btns = document.querySelectorAll('.choice-card button');
-    btns.forEach(function(b) {
+    document.querySelectorAll('.choice-card button').forEach(function(b) {
       b.disabled = false;
-      var pt = b.getAttribute('onclick').match(/'([^']+)'/)[1];
-      b.textContent = labels[pt] || 'Comprar';
+      var m = b.getAttribute('onclick').match(/'([^']+)'/);
+      if (m) b.textContent = labels[m[1]] || 'Comprar';
     });
   }
 })();
