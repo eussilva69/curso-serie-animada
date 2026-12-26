@@ -41,9 +41,11 @@ textarea:focus{outline:none;border-color:var(--cta)}
 /* Loading */
 .loading-overlay{display:none;position:fixed;inset:0;background:rgba(22,19,31,.6);z-index:200;align-items:center;justify-content:center}
 .loading-overlay.show{display:flex}
-.loading-box{background:#fff;border:var(--border);border-radius:20px;box-shadow:var(--pop);padding:30px 24px;text-align:center;max-width:300px;display:flex;flex-direction:column;gap:14px}
-.spinner{width:44px;height:44px;border:4px solid #eee;border-top-color:var(--cta);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto}
-@keyframes spin{to{transform:rotate(360deg)}}
+.loading-box{background:#fff;border:var(--border);border-radius:20px;box-shadow:var(--pop);padding:30px 24px;text-align:center;max-width:320px;display:flex;flex-direction:column;gap:14px}
+.progress-wrap{background:#f0f0f0;border:2px solid var(--ink);border-radius:999px;height:18px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--cta),var(--teal));border-radius:999px;width:0%;transition:width .4s ease;position:relative}
+.progress-bar::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.35) 50%,transparent 100%);animation:shimmer 1.2s infinite}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 </style>
 </head>
 <body>
@@ -95,9 +97,11 @@ textarea:focus{outline:none;border-color:var(--cta)}
 
 <div class="loading-overlay" id="loadingOverlay">
   <div class="loading-box">
-    <div class="spinner"></div>
-    <p style="font-weight:800;font-size:16px">Gerando sua história...</p>
-    <p style="font-size:13px;color:var(--muted)">A IA está criando a narração e o prompt de animação. Aguarde alguns segundos.</p>
+    <p style="font-weight:800;font-size:17px">⚡ Gerando sua história...</p>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    <p style="font-weight:800;font-size:22px;color:var(--cta)" id="progressPct">0%</p>
+    <p style="font-size:13px;color:var(--muted)" id="progressMsg">Iniciando...</p>
+    <p style="font-size:11px;color:var(--muted)">Pode trocar de aba — a geração continua.</p>
   </div>
 </div>
 
@@ -109,6 +113,33 @@ textarea:focus{outline:none;border-color:var(--cta)}
     document.getElementById('charCount').textContent = this.value.length;
   });
 
+  var progressInterval = null;
+
+  function startProgress() {
+    var pct = 0;
+    var msgs = ['Iniciando...','Criando personagens...','Desenvolvendo o enredo...','Escrevendo a narração...','Montando o prompt de animação...','Finalizando...'];
+    setProgress(0, msgs[0]);
+    var step = 0;
+    progressInterval = setInterval(function() {
+      // Accelerate to 85% over ~25s, then slow down
+      var inc = pct < 60 ? 3 : pct < 80 ? 1.5 : 0.3;
+      pct = Math.min(pct + inc, 88);
+      var msgIdx = Math.min(Math.floor(pct / 15), msgs.length - 1);
+      setProgress(pct, msgs[msgIdx]);
+    }, 600);
+  }
+
+  function setProgress(pct, msg) {
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressPct').textContent = Math.round(pct) + '%';
+    if (msg) document.getElementById('progressMsg').textContent = msg;
+  }
+
+  function stopProgress(success) {
+    clearInterval(progressInterval);
+    setProgress(100, success ? 'Pronto!' : 'Erro');
+  }
+
   document.getElementById('generateBtn').addEventListener('click', function() {
     var idea = document.getElementById('ideaInput').value.trim();
     if (!idea) { showError('Descreva sua história antes de gerar.'); return; }
@@ -116,6 +147,10 @@ textarea:focus{outline:none;border-color:var(--cta)}
     document.getElementById('loadingOverlay').classList.add('show');
     document.getElementById('generateBtn').disabled = true;
     document.getElementById('resultsCard').style.display = 'none';
+    startProgress();
+
+    // Warn before closing tab during generation
+    window.onbeforeunload = function() { return 'A geração ainda está em andamento. Tem certeza que quer sair?'; };
 
     fetch('/api/generate/story', {
       method: 'POST',
@@ -124,22 +159,35 @@ textarea:focus{outline:none;border-color:var(--cta)}
     })
     .then(function(r) { return r.json().then(function(d) { return { status: r.status, data: d }; }); })
     .then(function(res) {
-      document.getElementById('loadingOverlay').classList.remove('show');
-      document.getElementById('generateBtn').disabled = false;
+      window.onbeforeunload = null;
       if (res.status === 200) {
-        document.getElementById('narrationOut').value = res.data.narration || '';
-        document.getElementById('animationOut').value = res.data.animation_prompt || '';
-        document.getElementById('resultsCard').style.display = 'flex';
-        document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        loadCredits();
+        stopProgress(true);
+        setTimeout(function() {
+          document.getElementById('loadingOverlay').classList.remove('show');
+          document.getElementById('generateBtn').disabled = false;
+          document.getElementById('narrationOut').value = res.data.narration || '';
+          document.getElementById('animationOut').value = res.data.animation_prompt || '';
+          document.getElementById('resultsCard').style.display = 'flex';
+          document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          loadCredits();
+        }, 600);
       } else {
-        showError(res.data.error || 'Erro ao gerar. Tente novamente.');
+        stopProgress(false);
+        setTimeout(function() {
+          document.getElementById('loadingOverlay').classList.remove('show');
+          document.getElementById('generateBtn').disabled = false;
+          showError(res.data.error || 'Erro ao gerar. Tente novamente.');
+        }, 400);
       }
     })
     .catch(function(e) {
-      document.getElementById('loadingOverlay').classList.remove('show');
-      document.getElementById('generateBtn').disabled = false;
-      showError('Erro de conexão: ' + e.message);
+      window.onbeforeunload = null;
+      stopProgress(false);
+      setTimeout(function() {
+        document.getElementById('loadingOverlay').classList.remove('show');
+        document.getElementById('generateBtn').disabled = false;
+        showError('Erro de conexão: ' + e.message);
+      }, 400);
     });
   });
 
