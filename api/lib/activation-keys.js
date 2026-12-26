@@ -100,6 +100,33 @@ export async function issueActivationKey(db, {
   throw new Error('Não foi possível gerar uma key única.');
 }
 
+export async function sendCourseEmail(email, name, courseUrl) {
+  const smtpPass = process.env.SMTP_PASS;
+  if (!smtpPass || !email || !courseUrl) {
+    console.warn('[CourseEmail] SMTP_PASS, email ou url ausente; e-mail ignorado.');
+    return false;
+  }
+  const displayName = name || 'Aluno(a)';
+  const transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com', port: 465, secure: true,
+    auth: { user: SMTP_USER, pass: smtpPass },
+    connectionTimeout: 10000, socketTimeout: 15000
+  });
+  await transporter.sendMail({
+    from: `"Curso Série Animada" <${SMTP_USER}>`,
+    to: email,
+    subject: '🎬 Seu acesso ao Curso Estilo 2D + Cenário 3D chegou!',
+    text: `Olá, ${displayName}!\n\nSeu pagamento foi aprovado!\n\nAcesse o curso aqui:\n${courseUrl}\n\nGuarde esse link — é o seu acesso permanente.`,
+    html: `<div style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:32px 24px;background:#fff;border-radius:12px;border:1px solid #eee">
+      <h2 style="margin:0 0 8px;color:#1a1a1a">Olá, ${displayName}! 🎬</h2>
+      <p style="color:#555;margin:0 0 20px;line-height:1.5">Seu pagamento foi aprovado! Clique abaixo para acessar o <b>Curso Estilo 2D + Cenário 3D</b>:</p>
+      <a href="${courseUrl}" style="display:inline-block;padding:14px 28px;background:#0ea86d;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:16px">Acessar o Curso →</a>
+      <p style="color:#999;font-size:12px;margin:24px 0 0">Guarde esse link — é o seu acesso permanente. Se não reconhece esta compra, ignore este e-mail.</p>
+    </div>`
+  });
+  return true;
+}
+
 export async function sendActivationKeyEmail(email, name, key) {
   const smtpPass = process.env.SMTP_PASS;
   if (!smtpPass || !email || !key) {

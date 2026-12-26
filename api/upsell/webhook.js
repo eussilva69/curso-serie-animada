@@ -1,5 +1,6 @@
 import { getFirebaseAdmin } from '../lib/firebase-admin.js';
-import { issueActivationKey, sendActivationKeyEmail } from '../lib/activation-keys.js';
+import { issueActivationKey, sendActivationKeyEmail, sendCourseEmail } from '../lib/activation-keys.js';
+import { getAdminConfig } from '../lib/admin-config.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -52,11 +53,29 @@ export default async function handler(req, res) {
           ).catch(e => console.warn('[Upsell Webhook] email failed:', e.message));
         }
       } else {
-        // course_2d3d — mark processed without key
+        // course_2d3d — mark processed, send course email
+        const config = await getAdminConfig(db);
         await db.collection('payments').doc(String(paymentId)).set(
           { processed: true, status: 'approved' },
           { merge: true }
         );
+        if (paymentData.buyer_email) {
+          await sendCourseEmail(
+            paymentData.buyer_email.toLowerCase(),
+            paymentData.buyer_name,
+            config.course_2d3d_url
+          ).catch(e => console.warn('[Upsell Webhook] course email failed:', e.message));
+        }
+      }
+
+      // Bundle: also send course email
+      if (productType === 'bundle' && paymentData.buyer_email) {
+        const config = await getAdminConfig(db);
+        await sendCourseEmail(
+          paymentData.buyer_email.toLowerCase(),
+          paymentData.buyer_name,
+          config.course_2d3d_url
+        ).catch(e => console.warn('[Upsell Webhook] bundle course email failed:', e.message));
       }
     }
 

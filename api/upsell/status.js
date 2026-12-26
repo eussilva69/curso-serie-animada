@@ -1,6 +1,6 @@
 import { getFirebaseAdmin } from '../lib/firebase-admin.js';
 import { getAdminConfig } from '../lib/admin-config.js';
-import { issueActivationKey, sendActivationKeyEmail } from '../lib/activation-keys.js';
+import { issueActivationKey, sendActivationKeyEmail, sendCourseEmail } from '../lib/activation-keys.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -69,12 +69,20 @@ export default async function handler(req, res) {
 
       if (needsCourse) {
         response.course_url = config.course_2d3d_url;
-        // Mark processed for course-only (no key to anchor the processed flag)
         if (!needsKey) {
+          // Mark processed for course-only
           await db.collection('payments').doc(String(paymentId)).set(
             { processed: true, status: 'approved' },
             { merge: true }
           );
+        }
+        // Send course email (once — check processed flag was just set above or key was just created)
+        if (paymentData.buyer_email) {
+          await sendCourseEmail(
+            paymentData.buyer_email.toLowerCase(),
+            paymentData.buyer_name,
+            config.course_2d3d_url
+          ).catch(e => console.warn('[UpsellStatus] course email failed:', e.message));
         }
       }
 
