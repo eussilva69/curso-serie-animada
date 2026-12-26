@@ -280,12 +280,17 @@ html, body { height: 100%; background: #000; color: var(--ink); font-family: var
     if (d.bundle_price) document.getElementById('priceBundle').textContent = 'R$' + Number(d.bundle_price).toFixed(2).replace('.', ',');
   }).catch(function() {});
 
-  window.toggleMute = function() {
+  function activateSound() {
+    if (!video.muted) return;
+    video.muted = false;
     var btn = document.getElementById('unmuteBtn');
-    video.muted = !video.muted;
-    btn.textContent = video.muted ? '🔇 Toque para ativar o som' : '🔊 Som ativado';
-    if (!video.muted) setTimeout(function() { btn.style.opacity = '0'; btn.style.pointerEvents = 'none'; }, 2000);
-  };
+    btn.textContent = '🔊 Som ativado';
+    setTimeout(function() { btn.style.opacity = '0'; btn.style.pointerEvents = 'none'; }, 1500);
+  }
+
+  window.toggleMute = activateSound;
+  document.addEventListener('click', activateSound);
+  document.addEventListener('touchstart', activateSound);
 
   var video = document.getElementById('vslVideo');
   var countEl = document.getElementById('countNum');
