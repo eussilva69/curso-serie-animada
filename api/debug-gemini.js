@@ -7,7 +7,7 @@ export default async function handler(req, res) {
 
   try {
     const genAI = new GoogleGenerativeAI(key);
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.8-flash' });
     const result = await model.generateContent('Responda apenas: ok');
     return res.status(200).json({ ok: true, response: result.response.text() });
   } catch (e) {

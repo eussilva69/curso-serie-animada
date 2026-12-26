@@ -76,7 +76,7 @@ export default async function handler(req, res) {
 
   const genAI = getOpenAI();
   const model = genAI.getGenerativeModel({
-    model: config.gemini_model || process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+    model: config.gemini_model || process.env.GEMINI_MODEL || 'gemini-3.8-flash',
     generationConfig: {
       responseMimeType: 'application/json',
       responseSchema: EPISODE_SCHEMA.schema,
