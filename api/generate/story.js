@@ -2,15 +2,13 @@ import { getFirebaseAdmin, FieldValue } from '../lib/firebase-admin.js';
 import { getAdminConfig } from '../lib/admin-config.js';
 import { getOpenAI, EPISODE_SCHEMA, estimateCostUsd } from '../lib/openai-client.js';
 
-const SYSTEM_PROMPT = `Você é um gerador de histórias animadas em português brasileiro.
+const SYSTEM_PROMPT = `Gerador de histórias animadas em português.
 
-Dado o resumo da história fornecido pelo usuário, gere exatamente dois campos:
+Gere exatamente dois campos:
+1. narration: narração em português, fluida, para leitura em voz alta. Máximo 150 palavras. Sem tags técnicas.
+2. animation_prompt: prompt em inglês para animação 3D. Máximo 200 palavras. Descreva estilo, personagens, cenário, iluminação.
 
-1. narration: narração completa em português, fluida e envolvente, adequada para ser lida em voz alta como um curta-metragem animado. Sem tags técnicas, sem colchetes, apenas texto puro.
-
-2. animation_prompt: prompt detalhado em inglês para geração de animação 3D, descrevendo estilo visual, personagens, ambientes, iluminação, câmera e atmosfera. Seja específico e rico em detalhes visuais.
-
-Responda apenas com o JSON estruturado conforme o schema.`;
+Responda somente com o JSON.`;
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -80,7 +78,7 @@ export default async function handler(req, res) {
     generationConfig: {
       responseMimeType: 'application/json',
       responseSchema: EPISODE_SCHEMA.schema,
-      maxOutputTokens: config.max_tokens_per_generation || 8192
+      maxOutputTokens: config.max_tokens_per_generation || 1024
     }
   });
 
